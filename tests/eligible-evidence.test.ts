@@ -45,3 +45,59 @@ it('retains original wording even when a cautious negative filter suppresses emp
  const source='Использовал не только Python, но и SQL для разработки.';
  const result=adaptResume(source,vacancy);expect(result.text).toContain(source);expect(result.matchedSkills).toEqual([]);
 });
+
+
+describe('measured results with bounded caveats',()=>{
+ const facts=[
+  'Сократил время сборки React-приложения на 40% в составе команды из пяти разработчиков; результат измерен на тестовом стенде за июнь, относится только к полной сборке и не учитывает время загрузки зависимостей.',
+  'Автоматизировал проверку TypeScript-кода и снизил число ручных проверок на 30% совместно с командой; оценка относится только к внутреннему проекту, получена за один квартал и не подтверждает эффект для других продуктов.'
+ ];
+ const role={...vacancy,title:'Frontend Engineer',text:'React TypeScript Docker',skills:['React','TypeScript','Docker']};
+ it.each(facts)('keeps the complete result and its scope qualifier: %s',line=>{
+  expect(eligibleEvidence(line).has(line)).toBe(true);
+  const result=adaptResume(line,role);
+  expect(result.coverLetter).toContain('«'+line+'»');
+  expect(result.coverLetter).not.toContain('Docker');
+  expect(result.missingSkills).toContain('Docker');
+  expect(result.coverLetter.length).toBeLessThan(900);
+  expect(result.text).toContain(line);
+ });
+ it('retains full long quotations when shortening the supporting list',()=>{
+  const third='Ускорил подготовку JavaScript-релизов на 20% за счёт согласованного процесса проверки; изменение выполняли три инженера, цифра рассчитана по десяти релизам и замер ограничен этапом до внешнего согласования.';
+  const source=[...facts,third].join('\n');
+  const result=adaptResume(source,{...role,text:role.text+' JavaScript',skills:[...role.skills,'JavaScript']});
+  const quotes=[...result.coverLetter.matchAll(/«([^»]+)»/g)].map(match=>match[1]).filter(quote=>quote!==result.title);
+  expect(quotes.length).toBeGreaterThan(0);
+  for(const quote of quotes)expect([...facts,third]).toContain(quote);
+  expect(quotes[0]).toBe(facts[0]);
+  expect(result.coverLetter.length).toBeLessThan(900);
+  expect(result.text).toContain(source);
+ });
+ it.each([
+  'Не работал с Docker.',
+  'Сократил время SQL-отчёта на 40%; не работал с Docker.',
+  'Сократил время SQL-отчёта на 40%; результат не подтверждает опыт Docker.',
+  'Сократил время SQL-отчёта на 40%; результат не учитывает Docker.',
+  'Сократил время SQL-отчёта на 40%; не учитывает время загрузки зависимостей и не работал с Docker.',
+  'Сократил время SQL-отчёта на 40%; не подтверждает эффект для других продуктов и Docker.',
+  'Не учитывает время загрузки зависимостей.',
+  'Не подтверждает эффект для других продуктов.',
+  'Планирую сократить время SQL-отчёта на 40%; результат не учитывает время загрузки зависимостей.'
+ ])('still excludes denials, unsupported extensions and plans: %s',line=>{
+  expect(eligibleEvidence(line).has(line)).toBe(false);
+  const result=adaptResume(line,vacancy);
+  expect(result.matchedSkills).toEqual([]);
+  expect(result.coverLetter).not.toContain('Docker');
+  expect(result.text).toContain(line);
+ });
+ it('preserves caveated source evidence in the AI-selected quotation',async()=>{
+  vi.stubEnv('JOBMATCH_AI_ENABLED','true');vi.stubEnv('JOBMATCH_AI_PROVIDER','groq');vi.stubEnv('JOBMATCH_AI_GROQ_APPROVED','true');vi.stubEnv('GROQ_API_KEY','synthetic-test-key');
+  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({choices:[{finish_reason:'stop',message:{content:'{"indices":[0,1,2]}'}}]})));
+  const denied='Не работал с Docker.';
+  const result=await adaptWithOwnModel([...facts,denied].join('\n'),role,new AbortController().signal);
+  for(const fact of facts)expect(result.coverLetter).toContain(fact);
+  expect(result.coverLetter).not.toContain('Docker');
+  expect(result.matchedSkills).toEqual(['React','TypeScript']);
+  expect(result.mode).toBe('ai');
+ });
+});
