@@ -11,7 +11,10 @@ const measuredResult=/(?:^|[^\p{L}\p{N}])(?:сократил[аи]?|ускори
 function hasUnsafeNegative(line:string){
  // A scope caveat alone is not evidence of an achieved result. Even after a
  // recognized caveat, deny/plan/learning markers elsewhere still exclude it.
- const screening=measuredResult.test(line)?line.replace(resultCaveat,''):line;
+ // A dot inside Next.js / Node.js is not a sentence boundary. This view
+ // is used only to detect the result; the original line is never rewritten.
+ const resultView=line.replace(/(?<=[\p{L}\p{N}])\.(?=[\p{L}\p{N}])/gu,'');
+ const screening=measuredResult.test(resultView)?line.replace(resultCaveat,''):line;
  return negative.test(screening);
 }
 const contact=/(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?:\/\/|(?:^|\s)(?:телефон|тел\.|email|e-mail|почта|адрес|паспорт|снилс|инн|phone|address)\s*:|(?:\+\d[\d ()-]{7,}\d))/iu;

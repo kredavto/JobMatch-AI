@@ -62,6 +62,14 @@ describe('measured results with bounded caveats',()=>{
   expect(result.coverLetter.length).toBeLessThan(900);
   expect(result.text).toContain(line);
  });
+ it('recognizes a measured result after a technology name containing a period',()=>{
+  const line='Ускорил сборку Next.js на 30%; результат не учитывает время загрузки зависимостей.';
+  const result=adaptResume(line,{...role,text:'Next.js Docker',skills:['Next.js','Docker']});
+  expect(eligibleEvidence(line).has(line)).toBe(true);
+  expect(result.matchedSkills).toEqual(['Next.js']);
+  expect(result.coverLetter).toContain('«'+line+'»');
+  expect(result.coverLetter).not.toContain('Docker');
+ });
  it('retains full long quotations when shortening the supporting list',()=>{
   const third='Ускорил подготовку JavaScript-релизов на 20% за счёт согласованного процесса проверки; изменение выполняли три инженера, цифра рассчитана по десяти релизам и замер ограничен этапом до внешнего согласования.';
   const source=[...facts,third].join('\n');
