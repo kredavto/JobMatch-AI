@@ -11,6 +11,23 @@ function contains(text:string,phrase:string){
 export function preservesKnownSkills(original:string,replacement:string,vacancy:Vacancy):boolean{
  return [...catalog,...vacancy.skills].filter(skill=>normalize(skill)).every(skill=>contains(original,skill)===contains(replacement,skill));
 }
+/** The heading is the application target: exactly the vacancy name, normalized
+ * only for invisible differences (zero-width chars, stray whitespace, a pasted
+ * "Вакансия:" label or wrapping quotes). It never claims past employment. */
+export function vacancyTitle(raw:string){
+ const stripped=raw
+  .replace(/[\u200b-\u200d\u2060\ufeff]/g,'')
+  .replace(/[ \t\u00a0]+/g,' ')
+  .replace(/\s*\n\s*/g,' ')
+  .trim()
+  .replace(/^(?:вакансия|должность|job title|position|title|role)\s*[:—–-]\s*/i,'')
+  .replace(/^[«"\u201c\u201e](.+(?<![\s]))[»"\u201d\u201c]$/u,'$1')
+  .trim();
+ const title=(stripped||raw.replace(/\s+/g,' ').trim()).slice(0,300);
+ if(!title||/^https?:\/\//i.test(title)||!/\p{L}/u.test(title))return 'Вакансия';
+ return title;
+}
+
 /** Choose a hook without changing a single character of the evidence itself. */
 function buildLocalCoverLetter(title:string,relevant:readonly string[],matchedSkills:readonly string[]){
  const role=title.replace(/\s+/g,' ').trim();
@@ -44,7 +61,8 @@ export function adaptResume(resume:string,vacancy:Vacancy){
  // Keep source context and ordering intact, without quoting its lines twice.
  // Selected evidence belongs in the cover letter, not a duplicate resume block.
  const body=prioritizeEvidence(resume.trim(),unique);
- const sections=[vacancy.title,body.text].filter(Boolean);
+ const title=vacancyTitle(vacancy.title);
+ const sections=[title,body.text].filter(Boolean);
  const coverLetter=buildLocalCoverLetter(vacancy.title,unique,matchedSkills);
- return {adaptationNote:evidenceNote(body.reorderedGroups),title:vacancy.title,text:sections.join('\n\n'),coverLetter,mode:'automatic' as const,matchedSkills,missingSkills};
+ return {adaptationNote:evidenceNote(body.reorderedGroups),title,text:sections.join('\n\n'),coverLetter,mode:'automatic' as const,matchedSkills,missingSkills};
 }

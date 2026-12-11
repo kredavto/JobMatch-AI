@@ -5,7 +5,7 @@ import {getVercelOidcTokenSync} from '@vercel/oidc';
 import {aiConfig} from '../lib/ai-provider';
 import {boundedBody} from '../lib/body';
 import {UserError} from '../lib/errors';
-import {adaptResume} from './adapt';
+import {adaptResume,vacancyTitle} from './adapt';
 import type {Vacancy} from './contracts';
 
 // Verified in the live catalog on 2026-11-08. No automatic model/provider fallbacks.
@@ -92,11 +92,12 @@ export async function adaptWithOwnModel(resume:string,vacancy:Vacancy,signal:Abo
   const chosen=schema.parse(JSON.parse(content));
   const eligible=eligibleEvidence(resume);
   const passages=[...new Set(chosen.indices)].map(index=>lines[index]).filter(line=>eligible.has(line));
+  const title=vacancyTitle(vacancy.title);
   const company=vacancy.company?` в компании «${vacancy.company}»`:'';
-  const coverLetter=[`Здравствуйте!\n\nОткликаюсь на вакансию «${vacancy.title}»${company}.`,passages.length?'Из моего опыта:\n'+passages.slice(0,3).map(line=>'• '+line).join('\n'):'Направляю резюме для рассмотрения моей кандидатуры.','Готов обсудить задачи позиции и мой опыт. Спасибо за внимание!'].join('\n\n');
+  const coverLetter=[`Здравствуйте!\n\nОткликаюсь на вакансию «${title}»${company}.`,passages.length?'Из моего опыта:\n'+passages.slice(0,3).map(line=>'• '+line).join('\n'):'Направляю резюме для рассмотрения моей кандидатуры.','Готов обсудить задачи позиции и мой опыт. Спасибо за внимание!'].join('\n\n');
   const body=prioritizeEvidence(resume.trim(),passages);
   // A valid empty selection is an AI result, not a fabricated matching skill.
-  return {...result,text:[vacancy.title,body.text].join('\n\n'),adaptationNote:evidenceNote(body.reorderedGroups),coverLetter,mode:'ai' as const};
+  return {...result,title,text:[title,body.text].join('\n\n'),adaptationNote:evidenceNote(body.reorderedGroups),coverLetter,mode:'ai' as const};
  }catch(error){
   if(error instanceof UserError)throw error;
   if(deadline.aborted)throw new UserError('ИИ не ответил вовремя. Автоматический повтор не выполнялся; попробуйте позже.',504);
