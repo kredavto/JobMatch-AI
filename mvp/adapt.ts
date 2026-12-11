@@ -69,12 +69,23 @@ function buildLocalCoverLetter(title:string,relevant:readonly string[],matchedSk
  const supportive=evidence
   .map(line=>bare(line.trim()))
   .filter(line=>line.length>=12&&line.length<=300&&!inventory.test(line)&&!header.test(line)&&impact.test(line)&&!clean.includes(line));
- const candidates=[...anchors,...supportive.map((line,index)=>({line,index:1000+index,hits:0}))].filter(({line})=>!inventory.test(line));
- const pool=candidates.length?candidates:anchors;
+ const candidates=[...anchors,...supportive.map((line,index)=>({line,index:1000+index,hits:0}))].filter(({line})=>!inventory.test(line)&&!header.test(line));
+ const pool=candidates;
  // Prefer a concise, explicitly relevant quotation over a generic introduction.
  // Overlong passages remain intact; do not crop away team attribution or qualifiers.
  const concise=pool.filter(({line})=>line.length<=240);
- const [lead]=(concise.length?concise:pool).sort((a,b)=>score(b.line,b.hits)-score(a.line,a.hits)||a.index-b.index);
+ const closing='Предлагаю сделать созвон на 20 минут: покажу, как этот опыт ложится на ваши задачи, и отвечу на вопросы по резюме. И сразу встречный вопрос: какой результат вы ждёте от этой роли в первые недели?';
+ const compose=(lead:string,rest:readonly string[],skills:string)=>[
+  'Здравствуйте!',
+  quote(lead),
+  `Откликаюсь ${target}.`,
+  rest.length?`Ещё из моего опыта:\n${rest.map(line=>`• ${quote(line)}`).join('\n')}`:'',
+  skills?`Совпадает с требованиями вакансии: ${skills}.`:'',
+  closing
+ ].filter(Boolean).join('\n\n');
+ const [lead]=(concise.length?concise:pool)
+  .sort((a,b)=>score(b.line,b.hits)-score(a.line,a.hits)||a.index-b.index)
+  .filter(({line})=>compose(line,[],'').length<900);
  if(!lead)return fallback;
  const seen=new Set([lead.line]);
  const rest=pool
@@ -83,15 +94,13 @@ function buildLocalCoverLetter(title:string,relevant:readonly string[],matchedSk
   .filter(({line})=>{if(seen.has(line))return false;seen.add(line);return true;})
   .slice(0,2)
   .map(({line})=>line);
- const skills=matchedSkills.slice(0,5).join(', ');
- return [
-  'Здравствуйте!',
-  quote(lead.line),
-  `Откликаюсь ${target}.`,
-  rest.length?`Ещё из моего опыта:\n${rest.map(line=>`• ${quote(line)}`).join('\n')}`:'',
-  skills?`Совпадает с требованиями вакансии: ${skills}.`:'',
-  'Предлагаю сделать созвон на 20 минут: покажу, как этот опыт ложится на ваши задачи, и отвечу на вопросы по резюме. И сразу встречный вопрос: какой результат вы ждёте от этой роли в первые недели?'
- ].filter(Boolean).join('\n\n');
+ // Remove optional blocks whole: never truncate a quotation or its qualifiers.
+ let skills=matchedSkills.slice(0,5).join(', ');
+ while(compose(lead.line,rest,skills).length>=900){
+  if(rest.length){rest.pop();continue;}
+  skills='';
+ }
+ return compose(lead.line,rest,skills);
 }
 
 export function adaptResume(resume:string,vacancy:Vacancy){
