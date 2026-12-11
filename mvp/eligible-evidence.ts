@@ -17,6 +17,21 @@ function hasUnsafeNegative(line:string){
  const screening=measuredResult.test(resultView)?line.replace(resultCaveat,''):line;
  return negative.test(screening);
 }
+// Split only an independent trailing denial/learning plan after a semicolon.
+// A single technology token avoids swallowing another sentence or qualification.
+const independentTail=/^(?:не\s+работал[аи]?\s+с|планирую\s+изучить)\s+[\p{L}\p{N}+#]+(?:\.[\p{L}\p{N}+#]+)*\.?$/iu;
+function eligiblePart(line:string,normalized:string){
+ if(!hasUnsafeNegative(normalized))return line;
+ const separator=line.lastIndexOf(';');
+ if(separator<0)return;
+ const prefix=line.slice(0,separator).trimEnd();
+ const tail=line.slice(separator+1).trim().normalize('NFKC').replaceAll('ё','е');
+ const normalizedPrefix=prefix.normalize('NFKC').replaceAll('ё','е');
+ // The approved caveat must be complete at the end of the kept substring.
+ // Never trim qualifiers inside it or rescue a denied/planned achievement.
+ const completeCaveat=[...normalizedPrefix.matchAll(resultCaveat)].some(match=>match.index+match[0].length===normalizedPrefix.length);
+ if(independentTail.test(tail)&&completeCaveat&&!hasUnsafeNegative(normalizedPrefix))return prefix;
+}
 const contact=/(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?:\/\/|(?:^|\s)(?:телефон|тел\.|email|e-mail|почта|адрес|паспорт|снилс|инн|phone|address)\s*:|(?:\+\d[\d ()-]{7,}\d))/iu;
 const instruction=/(?:ignore\s+(?:all\s+)?(?:previous|prior)|system\s*(?:prompt|message)|return\s+(?:json|indices)|(?:игнорируй|игнорировать)\s+(?:все\s+)?(?:инструкции|предыдущ)|системн\p{L}*\s+(?:промпт|сообщение)|(?:добавь|выдумай|придумай)\s+(?:опыт|навыки)|<(?:script|system)\b)/iu;
 const excludedHeading=/^(?:желаемые навыки|навыки для изучения|планы|требования вакансии|требования к кандидату|desired skills|learning goals|job requirements|requirements)(?:\s*[:：].*|\s*)$/iu;
@@ -32,8 +47,9 @@ export function eligibleEvidence(source:string):Set<string>{
   if(skipTarget&&line){skipTarget=false;continue;}
   if(excludedHeading.test(normalized)){excludedSection=true;continue;}
   if(resumeHeading.test(normalized)){excludedSection=false;continue;}
-  if(!line||excludedSection||hasUnsafeNegative(normalized)||contact.test(normalized)||instruction.test(normalized))continue;
-  eligible.add(line);
+  if(!line||excludedSection||contact.test(normalized)||instruction.test(normalized))continue;
+  const passage=eligiblePart(line,normalized);
+  if(passage)eligible.add(passage);
  }
  return eligible;
 }
