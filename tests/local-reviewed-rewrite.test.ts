@@ -12,6 +12,15 @@ const mk=(source:string,line:number,text=rewrite)=>({sourceId:'line-'+line,sourc
 const source=['Опыт',second,first,third,'','Образование','Университет'].join('\r\n');
 
 describe('Local-only reviewed wording',()=>{
+ it('accepts a normalized vacancy heading without treating the result as stale',()=>{
+  const role={...vacancy,title:'  Вакансия: «Аналитик»  '};
+  const baseline=adaptResume(source,role);
+  const draft={suggestions:[mk(source,3)]};
+  expect(baseline.title).toBe('Аналитик');
+  expect([...localReviewCandidateIds(source,role,baseline,draft)]).toEqual(['line-3']);
+  expect(applyLocalReviewedRewrite(source,role,baseline,draft,['line-3']).text).toBe(baseline.text.replace(first,'• '+rewrite));
+ });
+
  it('changes only the selected body occurrence after deterministic ranking and keeps CRLF, title, evidence, skills and letter',()=>{
   const baseline=adaptResume(source,vacancy);
   const draft={suggestions:[mk(source,3)]};

@@ -11,27 +11,98 @@ function contains(text:string,phrase:string){
 export function preservesKnownSkills(original:string,replacement:string,vacancy:Vacancy):boolean{
  return [...catalog,...vacancy.skills].filter(skill=>normalize(skill)).every(skill=>contains(original,skill)===contains(replacement,skill));
 }
-/** Choose a hook without changing a single character of the evidence itself. */
-function buildLocalCoverLetter(title:string,relevant:readonly string[],matchedSkills:readonly string[]){
- const role=title.replace(/\s+/g,' ').trim();
- const target=role?`на вакансию «${role}»`:'на вашу вакансию';
- if(!relevant.length){
-  return `Здравствуйте!\n\nПрилагаю резюме к отклику ${target}. Если мой профиль вам подходит, предлагаю на встрече начать с вопроса: какой результат на этой позиции важнее всего в первые недели?`;
- }
- const anchors=relevant.map((line,index)=>({line,index,hits:matchedSkills.filter(skill=>contains(line,skill)).length}));
+
+/** The heading is the application target: exactly the vacancy name, normalized
+ * only for invisible differences (zero-width chars, stray whitespace, a pasted
+ * "Вакансия:" label or wrapping quotes). It never claims past employment. */
+export function vacancyTitle(raw:string){
+ const stripped=raw
+  .replace(/[\u200b-\u200d\u2060\ufeff]/g,'')
+  .replace(/[ \t\u00a0]+/g,' ')
+  .replace(/\s*\n\s*/g,' ')
+  .trim()
+  .replace(/^(?:вакансия|должность|job title|position|title|role)\s*[:—–-]\s*/i,'')
+  .replace(/^[«"\u201c\u201e](.+(?<![\s]))[»"\u201d\u201c]$/u,'$1')
+  .trim();
+ const title=(stripped||raw.replace(/\s+/g,' ').trim()).slice(0,300);
+ if(!title||/^https?:\/\//i.test(title)||!/\p{L}/u.test(title))return 'Вакансия';
+ return title;
+}
+
+/** A leading list marker is formatting, not a fact: drop it before quoting. */
+const listMarker=/^(?:[-*•–—]|\d{1,2}[.)])\s+/u;
+export function cleanQuote(line:string){
+ return line.replace(/^[ \t]+/u,'').replace(listMarker,'').trim();
+}
+
+/** A keyword inventory is not a hook: "Навыки: React, TypeScript, …" tells an
+ * employer nothing they cannot see in the resume. */
+const inventory=/^(?:навыки|ключевые навыки|skills|стек|технологии|инструменты)\s*:/iu;
+const figure=/\d|₽|\bмлн\b|\bтыс\b/iu;
+const impact=/сократ|ускор|увелич|сниз|вырос|внедр|запуст|эконом|обуч|поднял|перевёл|перевел|собрал|автоматиз|оптимиз|заменил|повысил|наставн|ментор|обучил|вырастил|руководил|лидировал/iu;
+/** A dated employer header is a placeholder, not a claim: "2021 — 2024, Яндекс". */
+const header=/^\s*(?:\d{4}\b|[а-я]{3,8}\.?\s*\d{4}\b)/iu;
+/** Result first, duty second, inventory never. */
+const score=(line:string,hits:number)=>(inventory.test(line)?-100:0)+(figure.test(line)?5:0)+(impact.test(line)?3:0)+hits;
+
+/** Employer-facing letter built only from exact resume evidence. No invented
+ * achievements, no claimed motivation, no skill the resume does not show. */
+function buildLocalCoverLetter(title:string,relevant:readonly string[],matchedSkills:readonly string[],evidence:readonly string[]=[]){
+ const role=vacancyTitle(title);
+ const target=`на вакансию «${role}»`;
+ const quote=(line:string)=>{
+  const clean=cleanQuote(line);
+  return `«${clean}${/[.!?\u2026]$/u.test(clean)?'':'.'}»`;
+ };
+ const fallback=[
+  'Здравствуйте!',
+  `Откликаюсь ${target}.`,
+  'Один вопрос, который всё решает: какой результат на этой позиции важнее всего в первые недели?'
+ ].join('\n\n');
+ // Compare and rank the wording itself: a leading "-" must not hide a keyword list.
+ const bare=(line:string)=>cleanQuote(line);
+ const clean=relevant.map(bare);
+ const anchors=clean.map((line,index)=>({line,index,hits:matchedSkills.filter(skill=>contains(line,skill)).length}));
+ // A result the vacancy does not name by a keyword still beats a duty line:
+ // "ускорил сборку на 40%" and "наставник для трёх джунов" say more than
+ // "разрабатывал интерфейсы". Never quote a dated employer header.
+ const supportive=evidence
+  .map(line=>bare(line.trim()))
+  .filter(line=>line.length>=12&&line.length<=300&&!inventory.test(line)&&!header.test(line)&&impact.test(line)&&!clean.includes(line));
+ const candidates=[...anchors,...supportive.map((line,index)=>({line,index:1000+index,hits:0}))].filter(({line})=>!inventory.test(line)&&!header.test(line));
+ const pool=candidates;
  // Prefer a concise, explicitly relevant quotation over a generic introduction.
  // Overlong passages remain intact; do not crop away team attribution or qualifiers.
- const concise=anchors.filter(({line})=>line.length<=240);
- const [lead]=(concise.length?concise:anchors).sort((a,b)=>b.hits-a.hits||a.index-b.index);
- const quoted=(line:string)=>`«${line}»`;
- const rest=relevant.filter(line=>line!==lead.line).slice(0,2);
- return [
+ const concise=pool.filter(({line})=>line.length<=240);
+ const closing='Предлагаю сделать созвон на 20 минут: покажу, как этот опыт ложится на ваши задачи, и отвечу на вопросы по резюме. И сразу встречный вопрос: какой результат вы ждёте от этой роли в первые недели?';
+ const compose=(lead:string,rest:readonly string[],skills:string)=>[
   'Здравствуйте!',
-  `${quoted(lead.line)}${/[.!?…]$/u.test(lead.line)?'':'.'}\nОткликаюсь ${target} и выделяю этот пример из резюме как отправную точку для разговора.`,
-  rest.length?'Ещё по теме:\n'+rest.map(line=>'• '+quoted(line)).join('\n'):'',
-  'Если этот опыт близок вашим задачам, давайте обсудим первый результат, которого вы ждёте на этой позиции.'
+  quote(lead),
+  `Откликаюсь ${target}.`,
+  rest.length?`Ещё из моего опыта:\n${rest.map(line=>`• ${quote(line)}`).join('\n')}`:'',
+  skills?`Совпадает с требованиями вакансии: ${skills}.`:'',
+  closing
  ].filter(Boolean).join('\n\n');
+ const [lead]=(concise.length?concise:pool)
+  .sort((a,b)=>score(b.line,b.hits)-score(a.line,a.hits)||a.index-b.index)
+  .filter(({line})=>compose(line,[],'').length<900);
+ if(!lead)return fallback;
+ const seen=new Set([lead.line]);
+ const rest=pool
+  .filter(({line})=>!seen.has(line))
+  .sort((a,b)=>score(b.line,b.hits)-score(a.line,a.hits)||a.index-b.index)
+  .filter(({line})=>{if(seen.has(line))return false;seen.add(line);return true;})
+  .slice(0,2)
+  .map(({line})=>line);
+ // Remove optional blocks whole: never truncate a quotation or its qualifiers.
+ let skills=matchedSkills.slice(0,5).join(', ');
+ while(compose(lead.line,rest,skills).length>=900){
+  if(rest.length){rest.pop();continue;}
+  skills='';
+ }
+ return compose(lead.line,rest,skills);
 }
+
 export function adaptResume(resume:string,vacancy:Vacancy){
  const lines=[...eligibleEvidence(resume)];
  const candidates=[...new Map([...vacancy.skills,...catalog.filter(skill=>contains(vacancy.text,skill))].map(skill=>[normalize(skill),skill.trim()])).values()];
@@ -44,7 +115,10 @@ export function adaptResume(resume:string,vacancy:Vacancy){
  // Keep source context and ordering intact, without quoting its lines twice.
  // Selected evidence belongs in the cover letter, not a duplicate resume block.
  const body=prioritizeEvidence(resume.trim(),unique);
- const sections=[vacancy.title,body.text].filter(Boolean);
- const coverLetter=buildLocalCoverLetter(vacancy.title,unique,matchedSkills);
- return {adaptationNote:evidenceNote(body.reorderedGroups),title:vacancy.title,text:sections.join('\n\n'),coverLetter,mode:'automatic' as const,matchedSkills,missingSkills};
+ // The heading after adaptation is the vacancy name itself — never the
+ // candidate's previous self-title and never a paraphrase of it.
+ const title=vacancyTitle(vacancy.title);
+ const sections=[title,body.text].filter(Boolean);
+ const coverLetter=buildLocalCoverLetter(title,unique,matchedSkills,lines);
+ return {adaptationNote:evidenceNote(body.reorderedGroups),title,text:sections.join('\n\n'),coverLetter,mode:'automatic' as const,matchedSkills,missingSkills};
 }

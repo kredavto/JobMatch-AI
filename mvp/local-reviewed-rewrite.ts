@@ -1,4 +1,4 @@
-import {preservesKnownSkills} from './adapt';
+import {preservesKnownSkills,vacancyTitle} from './adapt';
 import type {Vacancy} from './contracts';
 import {eligibleEvidence} from './eligible-evidence';
 import {resumeFacts} from './full-resume-consent';
@@ -30,7 +30,7 @@ function isFlatBullet(rows:string[],index:number){
  * certify semantic equivalence: the user must explicitly approve each row. */
 function placements(source:string,vacancy:Vacancy,result:ResultBody,output:unknown){
  const prefix=result.title+'\n\n', mapped=new Map<string,Candidate>();
- if(result.title!==vacancy.title||!result.text.startsWith(prefix))throw Error('STALE_LOCAL_REVIEW');
+ if(result.title!==vacancyTitle(vacancy.title)||!result.text.startsWith(prefix))throw Error('STALE_LOCAL_REVIEW');
  const sourceRows=source.split(/\r?\n/),body=result.text.slice(prefix.length);
  const resultParts=body.split(/(\r\n|\r|\n)/);
  const rows=resultParts.filter((_,index)=>index%2===0);
