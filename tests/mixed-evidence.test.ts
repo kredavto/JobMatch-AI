@@ -29,6 +29,10 @@ describe('independent trailing denial after a complete result caveat',()=>{
   expect(result.coverLetter).not.toContain('Docker');
  });
  it.each([
+  fact+'; не работал с React.',
+  fact+'; планирую изучить React.',
+  fact+'; не работал с командой.',
+  fact+'; не работал с заказчиком.',
   fact+' и не работал с Docker.',
   fact+'; но не работал с Docker.',
   'Не сократил время сборки React на 40%; результат не учитывает время загрузки зависимостей; '+denial,

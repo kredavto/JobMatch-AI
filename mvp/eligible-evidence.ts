@@ -18,8 +18,8 @@ function hasUnsafeNegative(line:string){
  return negative.test(screening);
 }
 // Split only an independent trailing denial/learning plan after a semicolon.
-// A single technology token avoids swallowing another sentence or qualification.
-const independentTail=/^(?:не\s+работал[аи]?\s+с|планирую\s+изучить)\s+[\p{L}\p{N}+#]+(?:\.[\p{L}\p{N}+#]+)*\.?$/iu;
+// An explicit technology vocabulary must not swallow team/client attribution.
+const independentTail=/^(?:не\s+работал[аи]?\s+с|планирую\s+изучить)\s+(Docker|Kubernetes|React|TypeScript|JavaScript|Python|SQL|Git|Node\.js|Next\.js)\.?$/iu;
 function eligiblePart(line:string,normalized:string){
  if(!hasUnsafeNegative(normalized))return line;
  const separator=line.lastIndexOf(';');
@@ -30,7 +30,11 @@ function eligiblePart(line:string,normalized:string){
  // The approved caveat must be complete at the end of the kept substring.
  // Never trim qualifiers inside it or rescue a denied/planned achievement.
  const completeCaveat=[...normalizedPrefix.matchAll(resultCaveat)].some(match=>match.index+match[0].length===normalizedPrefix.length);
- if(independentTail.test(tail)&&completeCaveat&&!hasUnsafeNegative(normalizedPrefix))return prefix;
+ const technology=independentTail.exec(tail)?.[1];
+ // An explicit denial of a technology already in the result can qualify or
+ // contradict it; never remove that denial to make the result look positive.
+ const sameTechnology=technology&&normalizedPrefix.toLowerCase().includes(technology.toLowerCase());
+ if(technology&&!sameTechnology&&completeCaveat&&!hasUnsafeNegative(normalizedPrefix))return prefix;
 }
 const contact=/(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?:\/\/|(?:^|\s)(?:телефон|тел\.|email|e-mail|почта|адрес|паспорт|снилс|инн|phone|address)\s*:|(?:\+\d[\d ()-]{7,}\d))/iu;
 const instruction=/(?:ignore\s+(?:all\s+)?(?:previous|prior)|system\s*(?:prompt|message)|return\s+(?:json|indices)|(?:игнорируй|игнорировать)\s+(?:все\s+)?(?:инструкции|предыдущ)|системн\p{L}*\s+(?:промпт|сообщение)|(?:добавь|выдумай|придумай)\s+(?:опыт|навыки)|<(?:script|system)\b)/iu;
