@@ -11,6 +11,16 @@ beforeEach(()=>{
 });
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();vi.restoreAllMocks();vi.useRealTimers();});
 describe('Groq adapter: mocked transport only, no live readiness claim',()=>{
+ it('uses the normalized vacancy heading in both the AI result and its body',async()=>{
+  const role={...vacancy,title:'  Вакансия: «Python-разработчик»  '};
+  const result=await adaptWithOwnModel(source,role,new AbortController().signal);
+  expect(result.title).toBe('Python-разработчик');
+  expect(result.text.split('\n')[0]).toBe(result.title);
+  expect(result.coverLetter).toContain('«Python-разработчик»');
+  expect(result.mode).toBe('ai');
+  expect(result).toEqual(expect.objectContaining({adaptationNote:expect.any(String),matchedSkills:expect.any(Array),missingSkills:expect.any(Array)}));
+ });
+
  it('reports recipient and unverified state, never a secret',async()=>{const body=JSON.stringify(await aiCapability());expect(body).toContain('configured_unverified');expect(body).toContain('Groq, не в API OpenAI');expect(body).not.toContain('synthetic-not-a-real-key');expect(fetch).not.toHaveBeenCalled();});
  it('keeps disabled AI automatic without network',async()=>{vi.stubEnv('JOBMATCH_AI_ENABLED','false');expect((await aiCapability()).state).toBe('not_configured');expect((await run()).mode).toBe('automatic');expect(fetch).not.toHaveBeenCalled();});
  it('requires the Groq approval gate even with other provider approvals',async()=>{vi.stubEnv('JOBMATCH_AI_GROQ_APPROVED','false');vi.stubEnv('JOBMATCH_AI_GATEWAY_APPROVED','true');expect((await aiCapability()).state).toBe('needs_approval');await expect(run()).rejects.toMatchObject({status:503});expect(fetch).not.toHaveBeenCalled();});
