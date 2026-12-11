@@ -91,7 +91,9 @@ export async function adaptWithOwnModel(resume:string,vacancy:Vacancy,signal:Abo
    :z.object({done:z.literal(true),message:z.object({content:z.string().max(6000)})}).parse(envelope).message.content;
   const chosen=schema.parse(JSON.parse(content));
   const eligible=eligibleEvidence(resume);
-  const passages=[...new Set(chosen.indices)].map(index=>lines[index]).filter(line=>eligible.has(line));
+  // Resolve selected original lines to the same safe source substrings as the
+  // local path, retaining the whole-resume section/contact/instruction gates.
+  const passages=[...new Set([...new Set(chosen.indices)].flatMap(index=>[...eligibleEvidence(lines[index])].filter(passage=>eligible.has(passage))))];
   const title=vacancyTitle(vacancy.title);
   const company=vacancy.company?` в компании «${vacancy.company}»`:'';
   const coverLetter=[`Здравствуйте!\n\nОткликаюсь на вакансию «${title}»${company}.`,passages.length?'Из моего опыта:\n'+passages.slice(0,3).map(line=>'• '+line).join('\n'):'Направляю резюме для рассмотрения моей кандидатуры.','Готов обсудить задачи позиции и мой опыт. Спасибо за внимание!'].join('\n\n');
