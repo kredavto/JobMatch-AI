@@ -41,3 +41,28 @@ describe('on-device resume editor', () => {
     expect(session.destroy).toHaveBeenCalledOnce();
   });
 });
+
+const banking = {
+  ...vacancy, title: 'Директор по работе с ВИП-клиентами',
+  skills: ['Поиск и привлечение клиентов', 'Private Banking', 'Развитие продаж'],
+  text: 'Привлекать состоятельных клиентов. Формировать инвестиционные портфели.\nМы предлагаем:\nКорпоративные мероприятия, программы ДМС и спортивные клубы.',
+};
+it('rewrites ordinary prose and selects only the relevant sentence, ignoring perks', async () => {
+  const fact = 'Привлекла 20 VIP-клиентов в инвестиционные продукты.';
+  const source = 'Анна Смирнова\n2021–2025 Банк\nОрганизовала 80 корпоративных мероприятий. ' + fact +
+    '\nОсуществляла управление портфелем. Принимала участие в переговорах.';
+  const result = await editResume(source, banking, new AbortController().signal);
+  expect(result.coverLetter.split('\n\n')[2]).toBe('Из моего опыта: «' + fact.slice(0,-1) + '».');
+  expect(result.text).toContain('• Управляла портфелем');
+  expect(result.text).toContain('• Участвовала в переговорах.');
+  expect(result.text).toContain('2021–2025 Банк');
+  expect(result.text).toContain('Организовала 80 корпоративных мероприятий.');
+});
+it('omits a lead based only on corporate perks', async () => {
+  const result = await editResume('Запустил 10 программ ДМС и спортивные клубы.', banking, new AbortController().signal);
+  expect(result.coverLetter).not.toContain('ДМС');
+});
+it('edits noun lists and removes wordy constructions without a model', async () => {
+  const result = await editResume('Ведение переговоров; сопровождение сделок; подбор облигаций.\nОсуществлял проведение презентаций.', banking, new AbortController().signal);
+  expect(result.text).toContain('• Ведение переговоров\n• Сопровождение сделок\n• Подбор облигаций.\nПроводил презентации.');
+});
