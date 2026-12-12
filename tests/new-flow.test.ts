@@ -46,6 +46,13 @@ describe('ссылка → файл → готово', () => {
     expect(pastedVacancyLink('Вакансия: http://spb.hh.ru/vacancy/139528182')).toBe('');
   });
 
+  it('extracts one HH link from shared text without following other domains', () => {
+    const link='https://spb.hh.ru/vacancy/139528182?hhtmFrom=share';
+    expect(pastedVacancyLink('Директор по работе с клиентами\n'+link+'\nБКС')).toBe(link);
+    expect(pastedVacancyLink('Вакансия: '+link+' '+link)).toBe('');
+    expect(pastedVacancyLink('Вакансия банка https://hh.ru.evil.test/vacancy/123')).toBe('');
+  });
+
   it('отменяет предыдущий запрос и игнорирует запоздалый ответ', async () => {
     let resolve!: (response: Response) => void;
     const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() => new Promise<Response>(done => {resolve = done;}));

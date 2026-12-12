@@ -160,3 +160,7 @@
 .hh-transfer textarea { resize:vertical; line-height:1.55; }
 .hh-transfer button, .hh-transfer a { white-space:normal; height:auto; min-height:48px; padding:10px; text-align:center; }
 .hh-transfer button:disabled { opacity:.55; cursor:default; }
+
+.job-description { margin-top:12px; font-size:14px; color:var(--muted); }
+.job-description summary { color:var(--accent); cursor:pointer; padding:6px 0; }
+.job-description div { white-space:pre-wrap; overflow-wrap:anywhere; max-height:40vh; overflow:auto; line-height:1.55; }

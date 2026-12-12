@@ -228,7 +228,12 @@ export default function Home() {
                 if (link) {
                   event.preventDefault();
                   updateUrl(link);
-                  if (httpsVacancyUrl(link) === canonicalUrl && vacancyStatus === 'error') setVacancyRetry(attempt => attempt + 1);
+                  if (httpsVacancyUrl(link) === canonicalUrl && (vacancyStatus === 'error' || vacancy?.key.startsWith('text:'))) {
+                    setVacancy(null);
+                    clearResult();
+                    setVacancyRetry(attempt => attempt + 1);
+                  }
+                  setShowText(false);
                 }
               }}
               value={url} onChange={event => updateUrl(event.target.value)}/>
@@ -242,6 +247,10 @@ export default function Home() {
                     <small>Загружено{count > 0 && ` · ${count} ${skillWord}`}</small></span>
                 </div> : 'Ссылка загрузится автоматически.'}
           </div>
+          {vacancy && vacancy.key === canonicalUrl && <details className="job-description">
+            <summary>Текст вакансии</summary>
+            <div>{vacancy.data.text}</div>
+          </details>}
           <div className="job-fallback">
             {vacancyStatus === 'error'
               ? <><button type="button" className="job-text-button" onClick={() => setVacancyRetry(attempt => attempt + 1)}>Повторить загрузку</button>{' · '}</>

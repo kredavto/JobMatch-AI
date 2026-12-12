@@ -1,3 +1,4 @@
+import {withVacancyImport} from './vacancy.mjs';
 import {assistantHandler} from './handler.mjs';
 import {randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -20,7 +21,7 @@ const browser = await chromium.launch({headless:false});
 const page = await browser.newPage();
 await page.goto('https://hh.ru/applicant/resumes/', {waitUntil:'domcontentloaded'});
 const transfer = createAssistant(page);
-const serve=assistantHandler(origin,token,transfer,handle);
+const serve=assistantHandler(origin,token,transfer,withVacancyImport(origin,handle));
 const server=remote ? https.createServer({key:readFileSync(process.env.JOBMATCH_TLS_KEY),cert:readFileSync(process.env.JOBMATCH_TLS_CERT)},serve) : http.createServer(serve);
 server.listen(Number(url.port||443),remote ? process.env.JOBMATCH_BIND || url.hostname : '127.0.0.1',()=>{
   console.log('Личная ссылка для JobMatch. Не пересылайте её другим людям.\n'+origin+'/#hh-agent='+token);
