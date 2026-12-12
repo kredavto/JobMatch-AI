@@ -6,7 +6,7 @@ const original='Команда создала 12 отчётов в 2024 году
 const alternative='В 2024 году команда создала 12 отчётов.';
 
 async function openDraft(page:Page){
- await page.goto('/');
+ await page.goto('/versions');
  await page.getByLabel('Email JobMatch').fill('a@example.test');
  await page.getByLabel('Пароль JobMatch').fill('synthetic-only-password');
  await page.getByRole('button',{name:'Войти только для ИИ'}).click();

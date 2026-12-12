@@ -100,11 +100,16 @@ export default function Home() {
   function applyText() {
     const text = vacancyText.trim();
     if (text.length < 20) return;
+    const key = 'text:' + text;
+    if (vacancy?.key === key) {
+      setShowText(false);
+      return;
+    }
     cancelVacancy.current?.();
     setVacancyStatus('idle');
     clearResult();
     const data = pastedVacancy(text);
-    setVacancy({key: 'text:' + text, data: {...data, url: canonicalUrl}});
+    setVacancy({key, data: {...data, url: canonicalUrl}});
     setShowText(false);
   }
 

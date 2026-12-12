@@ -16,7 +16,7 @@ export function isHHVacancy(url: string) {
 }
 
 export function pastedVacancy(text: string): Vacancy {
-  const vacancy = {title: vacancyTitle(text), company: '', text, url: '', skills: []};
+  const vacancy = {title: vacancyTitle(text.split(/\r?\n/, 1)[0]), company: '', text, url: '', skills: []};
   // An empty resume makes the engine return its exact vacancy catalog matches as missing.
   return {...vacancy, skills: adaptResume('', vacancy).missingSkills};
 }
