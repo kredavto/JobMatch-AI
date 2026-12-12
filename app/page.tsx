@@ -22,6 +22,7 @@ function saveLastProfile(profile: LocalProfile) {
 export default function Home() {
   const [url, setUrl] = useState('');
   const [vacancy, setVacancy] = useState<ActiveVacancy | null>(null);
+  const [failureCode, setFailureCode] = useState<number>();
   const [vacancyRetry, setVacancyRetry] = useState(0);
   const [vacancyStatus, setVacancyStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [showText, setShowText] = useState(false);
@@ -69,7 +70,7 @@ export default function Home() {
         setVacancy({key: canonicalUrl, data});
         setVacancyStatus('idle');
       },
-      failed: () => setVacancyStatus('error'),
+      failed: status => { setFailureCode(status); setVacancyStatus('error'); },
     });
     cancelVacancy.current = cancel;
     return cancel;
@@ -219,7 +220,7 @@ export default function Home() {
           <h2 id="job-vacancy"><b aria-hidden="true">1</b>Вакансия</h2>
           <div className="job-url">
             <JobIcon name="link"/>
-            <input ref={vacancyInput} aria-label="Ссылка на вакансию" type="url" inputMode="url" autoComplete="off"
+            <input ref={vacancyInput} aria-label="Ссылка на вакансию" type="text" inputMode="url" autoCapitalize="none" spellCheck={false} autoComplete="off"
               aria-describedby="job-vacancy-status" placeholder="https://hh.ru/vacancy/12345678"
               onPaste={event => {
                 const clipboard = event.clipboardData;
@@ -236,18 +237,23 @@ export default function Home() {
                   setShowText(false);
                 }
               }}
-              value={url} onChange={event => updateUrl(event.target.value)}/>
+              value={url} onChange={event => updateUrl(pastedVacancyLink(event.target.value) || event.target.value)}/>
           </div>
           <div className="job-hint" id="job-vacancy-status" role="status" aria-live="polite">
-            {vacancyStatus === 'error' ? 'Не удалось прочитать страницу вакансии.'
+            {vacancyStatus === 'error' ? (
+              failureCode === 410 ? 'Вакансия в архиве. Выберите актуальную вакансию.'
+              : failureCode === 404 ? 'Вакансия не найдена. Проверьте ссылку.'
+              : failureCode === 429 ? 'Слишком много запросов. Повторите через несколько минут.'
+              : failureCode === 0 ? 'Нет связи с сервером. Проверьте подключение и повторите загрузку.'
+              : 'Не удалось прочитать страницу вакансии.')
               : vacancyStatus === 'loading' ? 'Загружаем вакансию…'
                 : vacancy ? <div className="job-vacancy-loaded">
                   <b aria-hidden="true">{Array.from(vacancy.data.company || vacancy.data.title)[0]?.toLocaleUpperCase('ru')}</b>
                   <span><strong>{vacancy.data.title}</strong>{vacancy.data.company && <> · {vacancy.data.company}</>}
                     <small>Загружено{count > 0 && ` · ${count} ${skillWord}`}</small></span>
-                </div> : 'Ссылка загрузится автоматически.'}
+                </div> : url && !canonicalUrl ? 'Вставьте прямую ссылку вида https://hh.ru/vacancy/12345678' : 'Ссылка загрузится автоматически.'}
           </div>
-          {vacancy && vacancy.key === canonicalUrl && <details className="job-description">
+          {vacancy && vacancy.key === canonicalUrl && <details open className="job-description">
             <summary>Текст вакансии</summary>
             <div>{vacancy.data.text}</div>
           </details>}
