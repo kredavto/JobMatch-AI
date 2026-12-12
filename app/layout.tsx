@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   other: {'apple-mobile-web-app-capable': 'yes'},
 };
 
-export const viewport: Viewport = {themeColor: '#08090b'};
+export const viewport: Viewport = {themeColor: '#08090b', interactiveWidget: 'resizes-content'};
 
 export default function Layout({children}: {children: React.ReactNode}) {
   return <html lang="ru"><head>{['unbounded-700', 'manrope-400'].flatMap(font => ['latin', 'cyrillic'].map(subset => <link key={font + subset} rel="preload" as="font" type="font/woff2" href={`/fonts/${font}-${subset}.woff2`} crossOrigin="anonymous"/>))}</head><body><a className="skip-link" href="#main-content">Перейти к содержимому</a><Connectivity/>{children}</body></html>;

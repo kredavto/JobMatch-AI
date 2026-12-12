@@ -3,7 +3,7 @@ import Link from 'next/link';
 const agency = 'https://acr-digital.ru';
 
 export function JobMatchHeader({compact = false}: {compact?: boolean}) {
-  return <header className="job-header">
+  return <header className={compact ? "job-header" : "job-header job-header-home"}>
     <Link href="/" className="job-brand"><i aria-hidden="true"/>Job<span>Match</span></Link>
     <a className="agency-badge" href={agency} target="_blank" rel="noopener noreferrer"
       aria-label="Агентство Цифровых Решений — acr-digital.ru">

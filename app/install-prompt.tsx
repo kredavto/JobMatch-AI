@@ -1,6 +1,7 @@
 'use client';
 
-import {useEffect, useState, useSyncExternalStore} from 'react';
+import {useEffect, useId, useState, useSyncExternalStore} from 'react';
+import {JobIcon} from './jobmatch-icons';
 
 type InstallEvent = Event & {
   prompt: () => Promise<void>;
@@ -24,7 +25,8 @@ function platform() {
   return window.matchMedia('(max-width: 700px)').matches ? 'mobile' : 'desktop';
 }
 
-export default function InstallPrompt() {
+export default function InstallPrompt({home = false}: {home?: boolean}) {
+  const instructionsId = useId();
   const device = useSyncExternalStore(subscribe, platform, () => 'desktop');
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [details, setDetails] = useState(false);
@@ -34,6 +36,8 @@ export default function InstallPrompt() {
 
   useEffect(() => {
     function available(event: Event) {
+      const current = platform();
+      if (current !== 'android' && current !== 'mobile') return;
       event.preventDefault();
       setInstallEvent(event as InstallEvent);
     }
@@ -51,19 +55,29 @@ export default function InstallPrompt() {
     setPending(true);
     try {
       await installEvent.prompt();
-      await installEvent.userChoice;
-    } catch { /* Browser may withdraw installation eligibility; show manual steps. */ }
-    finally {setInstallEvent(null); setPending(false); setDetails(true);}
+      const {outcome} = await installEvent.userChoice;
+      setDetails(outcome === 'dismissed');
+    } catch {
+      setDetails(true);
+    } finally {
+      setInstallEvent(null);
+      setPending(false);
+    }
   }
 
   if (device === 'desktop' || device === 'installed' || dismissed || installed) return null;
-  return <aside className="install-notice" aria-label="Установка JobMatch">
-    <div className="install-summary"><div><strong>JobMatch на главном экране</strong><p>Запускайте приложение одним нажатием на значок.</p></div>
-      <button className="install-close" aria-label="Скрыть подсказку об установке" onClick={() => setDismissed(true)}>×</button>
-    </div>
-    <button className="button secondary install-action" disabled={pending} onClick={() => void install()} aria-describedby={details ? 'install-instructions' : undefined}>{pending ? 'Открываем установку…' : 'Скачать приложение на смартфон'}</button>
-    {details && <p id="install-instructions" className="install-instructions" role="status">{device === 'ios'
-      ? <>Откройте эту страницу в Safari: <strong>Поделиться → На экран Домой → Добавить</strong>. Если есть переключатель «Открывать как веб-приложение», оставьте его включённым.</>
-      : <>Если системное окно не появилось, откройте меню браузера <strong>⋮ → Установить приложение</strong> или <strong>Добавить на главный экран</strong>. Во встроенном браузере сначала выберите «Открыть в Chrome». Названия пунктов зависят от браузера.</>} После установки открывайте JobMatch с главного экрана. Для работы нужен интернет; закрытие приложения не сохраняет загруженное резюме.</p>}
+  return <aside className={home ? 'job-install' : 'install-notice'} aria-label="Установка JobMatch">
+    {!home && <div className="install-summary">
+      <div><strong>JobMatch на главном экране</strong><p>Запускайте приложение одним нажатием на значок.</p></div>
+      <button type="button" className="install-close" aria-label="Скрыть подсказку об установке" onClick={() => setDismissed(true)}>×</button>
+    </div>}
+    <button type="button" className={home ? 'job-outline job-install-button' : 'button secondary install-action'}
+      disabled={pending} onClick={() => void install()} aria-describedby={details ? instructionsId : undefined}>
+      {home && <JobIcon name="download"/>}
+      {pending ? 'Открываем установку…' : 'Скачать приложение'}
+    </button>
+    {details && <p id={instructionsId} className={home ? 'job-install-instructions' : 'install-instructions'} role="status">{device === 'ios'
+      ? <>В Safari нажмите <strong>Поделиться → На экран Домой → Добавить</strong>. Если Safari предложит «Открывать как веб-приложение», оставьте переключатель включённым.</>
+      : <>Если системное окно не появилось, откройте меню браузера <strong>⋮ → Установить приложение</strong> или <strong>Добавить на главный экран</strong>. Во встроенном браузере сначала выберите «Открыть в Chrome».</>} Затем запускайте JobMatch с главного экрана одним нажатием.</p>}
   </aside>;
 }

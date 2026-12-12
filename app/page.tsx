@@ -2,6 +2,7 @@
 
 import {useEffect, useRef, useState} from 'react';
 import {JobMatchFooter, JobMatchHeader} from './jobmatch-shell';
+import InstallPrompt from './install-prompt';
 import {JobIcon} from './jobmatch-icons';
 import {ResultPanel} from './jobmatch-result';
 import {httpsVacancyUrl, pastedVacancy, scheduleAdaptation, scheduleVacancy} from '../mvp/link-file-flow';
@@ -211,6 +212,7 @@ export default function Home() {
           <div className="job-eyebrow">Адаптация под вакансию</div>
           <h1>Резюме под вакансию — <span>за два клика</span></h1>
           <p>Вставьте ссылку на вакансию hh.ru и загрузите резюме. Дальше всё произойдёт само.</p>
+          <InstallPrompt home/>
         </section>
 
         <section className={`job-card ${vacancyStatus === 'loading' ? 'job-loading' : ''}`} aria-labelledby="job-vacancy">
@@ -258,7 +260,10 @@ export default function Home() {
               if (file) void importFile(file);
             }}>
             <span className="job-upload-icon"><JobIcon name={resume && !resumeStatus ? 'check' : 'upload'}/></span>
-            <strong aria-live="polite">{resumeStatus || (resume ? resume.sourceFilename || resume.name : 'Перетащите резюме')}</strong>
+            <strong aria-live="polite">{resumeStatus || (resume ? resume.sourceFilename || resume.name : <>
+              <span className="job-drop-touch">Выберите файл резюме</span>
+              <span className="job-drop-pointer">Перетащите резюме</span>
+            </>)}</strong>
             <span>{resume && !resumeStatus ? 'Резюме загружено · выберите другой файл' : 'Word, PDF, PNG или TXT · до 10 МБ'}</span>
           </button>
           {profiles.length > 0 && <div className="job-profiles" aria-label="Сохранённые резюме">{profiles.map(profile =>
