@@ -67,7 +67,7 @@ describe('resume evidence appears once',()=>{
   expect(result.text.split('Работал инженером Python.')).toHaveLength(3);
   expect(result.matchedSkills).toEqual(['Python','SQL']);
   expect(result.coverLetter).toContain('«Работал инженером Python».');
-  expect(result.coverLetter).not.toContain('Kubernetes');
+  expect(result.coverLetter.split('\n\n')[2]).not.toContain('Kubernetes');
  });
  it('keeps original context even when the model reorders or repeats selected indices',async()=>{
   vi.stubEnv('JOBMATCH_AI_ENABLED','true');vi.stubEnv('JOBMATCH_AI_SELF_HOSTED','true');

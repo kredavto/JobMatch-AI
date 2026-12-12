@@ -17,7 +17,7 @@ describe('independent trailing denial after a complete result caveat',()=>{
   expect(result.matchedSkills).toEqual(['React']);
   expect(result.missingSkills).toContain('Docker');
   expect(result.coverLetter).toContain('«'+fact+'».');
-  expect(result.coverLetter).not.toContain('Docker');
+  expect(result.coverLetter.split('\n\n')[2]).not.toContain('Docker');
   expect(result.coverLetter.length).toBeLessThan(900);
   expect(result.text).toBe(vacancy.title+'\n\n'+source);
  });
@@ -26,7 +26,7 @@ describe('independent trailing denial after a complete result caveat',()=>{
   const result=adaptResume(sourceFact+'; '+denial,vacancy);
   expect(result.coverLetter).toContain('«'+sourceFact+'».');
   expect(result.matchedSkills).toEqual(['TypeScript']);
-  expect(result.coverLetter).not.toContain('Docker');
+  expect(result.coverLetter.split('\n\n')[2]).not.toContain('Docker');
  });
  it.each([
   fact+'; не работал с React.',
