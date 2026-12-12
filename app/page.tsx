@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import {useEffect, useRef, useState} from 'react';
 import InstallPrompt from './install-prompt';
+import BuildStamp from './build-stamp';
 import ResultText from './result-text';
 import LocalVersionReview from './local-version-review';
 import PrincipalRewritePanel from './principal-rewrite-panel';
@@ -186,6 +187,6 @@ export default function Home() {
       }:undefined}/>}
       <LocalVersionReview draft={result&&resume?{name:resume.filename,source:resume.text,title:result.title,text:result.text,coverLetter:result.coverLetter}:null}/>
     </main>
-    <footer><span>JobMatch <span className="footer-dot">·</span> Меньше рутины. Больше возможностей.</span><span>Профили сохраняются только в этом браузере по вашей команде. Отдельные версии сохраняются только по вашей команде; без сохранения результат остаётся во вкладке.</span></footer>
+    <footer><span>JobMatch <span className="footer-dot">·</span> Меньше рутины. Больше возможностей.<BuildStamp/></span><span>Профили сохраняются только в этом браузере по вашей команде. Отдельные версии сохраняются только по вашей команде; без сохранения результат остаётся во вкладке.</span></footer>
   </div>;
 }
