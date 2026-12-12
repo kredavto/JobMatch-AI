@@ -5,10 +5,14 @@ import {boundedBody} from '../lib/body';
 export async function readHHAppVacancy(request:Request,id:string):Promise<unknown>{
  const access=process.env.JOBMATCH_HH_APP_ACCESS_TOKEN,userAgent=process.env.HH_USER_AGENT,origin=process.env.HH_APP_ORIGIN;
  if(!access||access.length>4096||/[\s\x00-\x1f\x7f]/.test(access)||!userAgent||/[\r\n]/.test(userAgent)||!origin)throw new UserError('Чтение вакансий hh.ru ещё не настроено владельцем приложения.',503);
- let validOrigin=false;
- try{const url=new URL(origin);validOrigin=url.protocol==='https:'&&url.origin===origin;}catch{}
- if(!validOrigin)throw new UserError('Чтение вакансий hh.ru ещё не настроено владельцем приложения.',503);
- if(request.headers.get('origin')!==origin||new URL(request.url).origin!==origin)throw new UserError('Откройте приложение и повторите действие.',403);
+ const aliases=(process.env.HH_APP_VACANCY_ORIGIN_ALIASES??'').split(',').map(value=>value.trim()).filter(Boolean);
+ const origins=[origin,...aliases];
+ const validOrigins=origins.every(value=>{
+  try{const url=new URL(value);return url.protocol==='https:'&&url.origin===value;}catch{return false;}
+ });
+ if(!validOrigins)throw new UserError('Чтение вакансий hh.ru ещё не настроено владельцем приложения.',503);
+ const requestOrigin=new URL(request.url).origin;
+ if(request.headers.get('origin')!==requestOrigin||!origins.includes(requestOrigin))throw new UserError('Откройте приложение и повторите действие.',403);
  if(!/^\d{1,15}$/.test(id))throw new UserError('Неверный номер вакансии.',400);
  const signal=AbortSignal.any([request.signal,AbortSignal.timeout(15000)]);
  try{
