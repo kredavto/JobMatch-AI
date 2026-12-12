@@ -83,7 +83,7 @@ test('desktop clipboard opens an HH regional search link and retries the same va
   await page.route('**/api/mvp/vacancy', route => {
     const {url} = route.request().postDataJSON();
     requests.push(url);
-    return requests.length === 1 ? route.fulfill({status: 503, json: {error: 'Временно недоступно'}})
+    return requests.length === 1 ? route.fulfill({status: 403, json: {error: 'Временно недоступно'}})
       : route.fulfill({json: {
         title: 'Директор по работе с ВИП-клиентами', company: 'БКС', url,
         text: 'Персональное финансовое планирование и инвестиционные продукты.', skills: ['Инвестиционная деятельность'],
@@ -122,4 +122,20 @@ test('mobile HH share text pastes a clean regional HTTPS address and imports the
   },regional);
   await expect(input).toHaveValue(regional);
   await expect(page.getByText('Директор по работе с ВИП-клиентами',{exact:true})).toBeVisible();
+});
+
+test('keyboard share without paste event shows description after a temporary outage', async ({page}) => {
+  await page.setViewportSize({width: 360, height: 800});
+  let attempts = 0;
+  const text = 'Сопровождение клиентов и проведение презентаций.';
+  await page.route('**/api/mvp/vacancy', route => {
+    expect(route.request().postDataJSON().url).toBe(firstUrl);
+    return ++attempts === 1 ? route.fulfill({status: 502})
+      : route.fulfill({json: {title: 'Менеджер', company: '', text, url: firstUrl, skills: []}});
+  });
+  await page.goto('/');
+  const input = page.getByRole('textbox', {name: 'Ссылка на вакансию'});
+  await input.fill('Менеджер:Вакансия: ' + firstUrl + '?from=share Компания');
+  await expect(page.getByText(text)).toBeVisible();
+  expect(attempts).toBe(2);
 });
