@@ -94,6 +94,7 @@
 .job-copy, .job-outline { display: inline-flex; justify-content: center; align-items: center; gap: 10px; border: 1px solid transparent; border-radius: var(--radius); height: 60px; text-decoration: none; font-weight: 600; }
 .job-copy { flex: 1; max-width: 70%; padding: 0 12px; background: var(--grad); color: var(--accent-ink); box-shadow: var(--glow-btn); font-size: 16px; }
 .job-outline { padding: 0 16px; background: var(--panel-2); border-color: var(--line); color: var(--ink); font-size: 14px; }
+.job-open-vacancy { text-align: center; }
 .job-outline:hover { background: var(--panel-3); }
 .job-exports { display: flex; gap: 8px; }
 .job-result-note, .job-action-feedback { font-size: 13px; line-height: 1.6; color: var(--dim); }
@@ -139,3 +140,13 @@
   .job-main:not(.job-main-result) { padding-top: 20px; }
   .job-intro h1 { font-size: clamp(32px, 5vw, 40px); margin-block: 16px; }
 }
+
+.job-editor-label, .job-original-resume { margin: 0 18px 14px; color: var(--muted); font-size: 13px; }
+.job-editor-label { padding-top: 12px; margin-bottom: 0; }
+.job-original-resume summary { cursor: pointer; }
+.job-original-resume summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.job-original-resume .job-document { padding: 10px 0 0; }
+
+.job-hh-save { margin-top: 16px; }
+.job-hh-save .job-outline { height: auto; min-height: 44px; }
+.job-hh-save p { margin-top: 8px; max-width: 70ch; font-size: 13px; }

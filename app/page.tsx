@@ -5,14 +5,13 @@ import {JobMatchFooter, JobMatchHeader} from './jobmatch-shell';
 import InstallPrompt from './install-prompt';
 import {JobIcon} from './jobmatch-icons';
 import {ResultPanel} from './jobmatch-result';
-import {httpsVacancyUrl, pastedVacancy, scheduleAdaptation, scheduleVacancy} from '../mvp/link-file-flow';
+import {httpsVacancyUrl, pastedVacancy, pastedVacancyLink, scheduleAdaptation, scheduleVacancy} from '../mvp/link-file-flow';
 import {parseResumeFile, RESUME_FILE_ACCEPT} from '../mvp/browser-resume-import';
 import {PROFILE_STORAGE_KEY, ProfileSchema, readProfiles, saveProfile, writeProfiles, type LocalProfile} from '../mvp/local-profiles';
 import type {Vacancy} from '../mvp/contracts';
-import type {adaptResume} from '../mvp/adapt';
+import type {EditedResume} from '../mvp/resume-editor';
 
 const LAST_PROFILE = 'jobmatch.last-resume.v1';
-type Adaptation = ReturnType<typeof adaptResume>;
 type ActiveVacancy = {key: string; data: Vacancy};
 const plurals = new Intl.PluralRules('ru');
 
@@ -23,6 +22,7 @@ function saveLastProfile(profile: LocalProfile) {
 export default function Home() {
   const [url, setUrl] = useState('');
   const [vacancy, setVacancy] = useState<ActiveVacancy | null>(null);
+  const [vacancyRetry, setVacancyRetry] = useState(0);
   const [vacancyStatus, setVacancyStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [showText, setShowText] = useState(false);
   const [vacancyText, setVacancyText] = useState('');
@@ -31,7 +31,7 @@ export default function Home() {
   const [resumeStatus, setResumeStatus] = useState('');
   const [resumeError, setResumeError] = useState('');
   const [dragging, setDragging] = useState(false);
-  const [result, setResult] = useState<Adaptation | null>(null);
+  const [result, setResult] = useState<EditedResume | null>(null);
   const [adaptError, setAdaptError] = useState(false);
   const [retry, setRetry] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -73,7 +73,7 @@ export default function Home() {
     });
     cancelVacancy.current = cancel;
     return cancel;
-  }, [canonicalUrl]);
+  }, [canonicalUrl, vacancyRetry]);
 
   useEffect(() => {
     if (!resume || !vacancy || resumeStatus) return;
@@ -207,7 +207,7 @@ export default function Home() {
   return <div className="job-shell">
     <JobMatchHeader compact={!!result}/>
     <main id="main-content" className={result ? 'job-main job-main-result' : 'job-main'}>
-      {result && vacancy ? <ResultPanel result={result} vacancy={vacancy.data} onReset={anotherVacancy}/> : <>
+      {result && vacancy ? <ResultPanel result={result} originalResume={resume?.text} vacancy={vacancy.data} onReset={anotherVacancy}/> : <>
         <section className="job-intro">
           <div className="job-eyebrow">Адаптация под вакансию</div>
           <h1>Резюме под вакансию — <span>за два клика</span></h1>
@@ -221,6 +221,16 @@ export default function Home() {
             <JobIcon name="link"/>
             <input ref={vacancyInput} aria-label="Ссылка на вакансию" type="url" inputMode="url" autoComplete="off"
               aria-describedby="job-vacancy-status" placeholder="https://hh.ru/vacancy/12345678"
+              onPaste={event => {
+                const clipboard = event.clipboardData;
+                const link = [clipboard.getData('text/plain'), ...clipboard.getData('text/uri-list').split(/\r?\n/)]
+                  .map(pastedVacancyLink).find(Boolean);
+                if (link) {
+                  event.preventDefault();
+                  updateUrl(link);
+                  if (httpsVacancyUrl(link) === canonicalUrl && vacancyStatus === 'error') setVacancyRetry(attempt => attempt + 1);
+                }
+              }}
               value={url} onChange={event => updateUrl(event.target.value)}/>
           </div>
           <div className="job-hint" id="job-vacancy-status" role="status" aria-live="polite">
@@ -233,7 +243,9 @@ export default function Home() {
                 </div> : 'Ссылка загрузится автоматически.'}
           </div>
           <div className="job-fallback">
-            {vacancyStatus !== 'error' && 'Нет ссылки? '}
+            {vacancyStatus === 'error'
+              ? <><button type="button" className="job-text-button" onClick={() => setVacancyRetry(attempt => attempt + 1)}>Повторить загрузку</button>{' · '}</>
+              : 'Нет ссылки? '}
             <button type="button" className="job-text-button" aria-expanded={showText} aria-controls="job-vacancy-text"
               onClick={() => setShowText(value => !value)}>Вставить текст</button>
           </div>

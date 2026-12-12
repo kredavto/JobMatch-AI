@@ -15,7 +15,7 @@ it('reads files in the browser and keeps automatic adaptation local',()=>{
  expect(page).toContain('type="file"');
  expect(page).toContain('parseResumeFile(file, controller.signal');
  expect(page).not.toContain('HHResumePicker');
- expect(flow).toContain('adaptResume(resume, vacancy)');
+ expect(flow).toContain('editResume(resume, vacancy, signal)');
  expect(flow).not.toContain('/api/mvp/adapt');
 });
 it('rejects escaped JSON above the read limit before replacing saved data',()=>{

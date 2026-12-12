@@ -1,4 +1,4 @@
-const HH_RESUMES='https://hh.ru/applicant/resumes/';
+export const HH_RESUMES='https://hh.ru/applicant/resumes/';
 const HH_SEARCH='https://hh.ru/search/vacancy';
 
 export function HHResumeSource(){

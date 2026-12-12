@@ -44,6 +44,8 @@ export async function runBrowserWorkflow(port:BrowserPort,plan:BrowserPlan,journ
  view=await inspect();blocked=gate(view);if(blocked||!view)return blocked!;
  if(view.application==='present'){journal.application='confirmed';return {state:'already-applied'};}
  if(view.application!=='absent')return {state:'paused',reason:'application-unknown'};
+ if(!view.fieldsAreResumeLocal)return {state:'paused',reason:'shared-profile'};
+ if(view.savedTitle!==plan.title){journal.save='unknown';return {state:'paused',reason:'save-unknown'};}
  journal.application='attempted';
  try{await port.submitApplication(plan.coverLetter);}catch{journal.application='unknown';}
  view=await inspect();blocked=gate(view);if(blocked||!view)return blocked!;

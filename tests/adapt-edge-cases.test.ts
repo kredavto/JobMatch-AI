@@ -7,7 +7,7 @@ describe('cover letter selection boundaries',()=>{
  it('does not reinstate a skills inventory when it is the only matching line',()=>{
   const result=adaptResume('- Навыки: React, TypeScript.',vacancy);
   expect(result.coverLetter).not.toContain('«Навыки:');
-  expect(result.coverLetter).toContain('Навыки, соответствующие требованиям вакансии: React.');
+  expect(result.coverLetter).toContain('Обладаю навыками: работы с React.');
   expect(result.matchedSkills).toEqual(['React']);
  });
  it('does not quote a dated employer header containing a matching skill',()=>{
@@ -31,7 +31,7 @@ describe('cover letter selection boundaries',()=>{
  it('omits a passage above the evidence length limit without truncating the vacancy skills',()=>{
   const fact='Разрабатывал React: '+('с учётом ограничений проекта, ').repeat(17)+'в команде.';
   const result=adaptResume(fact,{...vacancy,title:'Р'.repeat(300)});
-  expect(result.coverLetter).toContain('Навыки, соответствующие требованиям вакансии: React.');
+  expect(result.coverLetter).toContain('Обладаю навыками: работы с React.');
   expect(result.coverLetter).not.toContain('«Разрабатывал');
   expect(result.text).toContain(fact);
  });

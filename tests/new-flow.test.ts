@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {httpsVacancyUrl, pastedVacancy, scheduleAdaptation, scheduleVacancy} from '../mvp/link-file-flow';
+import {httpsVacancyUrl, pastedVacancy, pastedVacancyLink, scheduleAdaptation, scheduleVacancy} from '../mvp/link-file-flow';
 
 const vacancy = {
   title: 'Инженер данных', company: 'Пример', url: 'https://hh.ru/vacancy/12345678',
@@ -31,6 +31,19 @@ describe('ссылка → файл → готово', () => {
     expect(callbacks.loaded).toHaveBeenCalledWith(vacancy);
     await vi.advanceTimersByTimeAsync(40_000);
     expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('нормализует региональные ссылки, параметры отслеживания и знаки из буфера обмена', () => {
+    expect(httpsVacancyUrl('\u200bspb.hh.ru/vacancy/139528182?hhtmFrom=vacancy_search_list\u200f'))
+      .toBe('https://hh.ru/vacancy/139528182');
+    expect(httpsVacancyUrl('https://m.hh.ru/vacancy/139528182/#vacancy')).toBe('https://hh.ru/vacancy/139528182');
+  });
+
+  it('убирает подпись мобильного приложения и сохраняет исходный HTTPS-адрес в поле', () => {
+    const regional = 'https://spb.hh.ru/vacancy/139528182?hhtmFrom=vacancy_search_list';
+    expect(pastedVacancyLink('Вакансия:\n' + regional)).toBe(regional);
+    expect(httpsVacancyUrl('ВАКАНСИЯ: ' + regional)).toBe('https://hh.ru/vacancy/139528182');
+    expect(pastedVacancyLink('Вакансия: http://spb.hh.ru/vacancy/139528182')).toBe('');
   });
 
   it('отменяет предыдущий запрос и игнорирует запоздалый ответ', async () => {

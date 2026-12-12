@@ -8,7 +8,7 @@ describe('local fact-grounded cover letter',()=>{
   const result=adaptResume(resume,vacancy);
   expect(result.coverLetter.split('\n\n')[2]).toBe(`Из моего опыта: «${lead.slice(0,-1)}».`);
   expect(result.coverLetter).toContain('Откликаюсь на вакансию «Аналитик данных»');
-  expect(result.coverLetter.split('\n\n')[3]).toMatch(/^Навыки, соответствующие требованиям вакансии: /u);
+  expect(result.coverLetter.split('\n\n')[3]).toMatch(/^Обладаю навыками: /u);
   expect(result.coverLetter.split(lead.slice(0,-1))).toHaveLength(2);
   expect(result.coverLetter).not.toMatch(/Не настраивал|подготовил 17|Вымышленная компания/);
   expect(result.text).toContain('Не настраивал Kubernetes в production.');

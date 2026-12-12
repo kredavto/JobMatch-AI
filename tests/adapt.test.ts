@@ -1,5 +1,6 @@
 import {describe,expect,it,vi} from 'vitest';
 import {adaptResume,vacancyTitle,cleanQuote} from '../mvp/adapt';
+import {coverLetterSkills} from '../mvp/letter-skills';
 
 const vacancy={title:'Senior Frontend Developer (React/TypeScript)',company:'Сбер',url:'https://hh.ru/vacancy/1',text:'React, TypeScript, Next.js, дизайн-система, наставничество, Jest.',skills:['React','TypeScript','Next.js','Redux','Jest','Docker']};
 const resume=[
@@ -41,28 +42,28 @@ describe('the adapted heading is the vacancy name itself',()=>{
 });
 
 describe('cover letter structure',()=>{
- const paragraphs=adaptResume(resume,{...vacancy,title:'Директор по работе с ВИП-клиентами'}).coverLetter.split('\n\n');
+ const paragraphs=adaptResume(resume,vacancy).coverLetter.split('\n\n');
  it('introduces the exact vacancy, then gives the strongest result and matching skills',()=>{
   expect(paragraphs.slice(0,3)).toEqual([
    'Здравствуйте!',
-   'Откликаюсь на вакансию «Директор по работе с ВИП-клиентами».',
+   'Откликаюсь на вакансию «Senior Frontend Developer (React/TypeScript)».',
    'Из моего опыта: «Собрал дизайн-систему, ускорил сборку на 40%».',
   ]);
   expect(paragraphs[4]).toBe('Предлагаю созвониться и обсудить мой опыт и задачи позиции на собеседовании. Готов ответить на ваши вопросы и подробно рассказать о моих сильных сторонах, которые помогут мне успешно решить все задачи, поставленные перед данной вакансией. Спасибо за внимание!');
-  expect(paragraphs[3].replace(/^Навыки, соответствующие требованиям вакансии: /u,'').slice(0,-1).split(', ').sort())
-   .toEqual([...vacancy.skills].sort());
+  expect(paragraphs[3].replace(/^Обладаю навыками: /u,'').slice(0,-1).split(', ').sort())
+   .toEqual(vacancy.skills.map(skill=>`работы с ${skill}`).sort());
  });
  it('shuffles a copy of the exact vacancy list without truncating it or adding inferred skills',()=>{
-  const skills=Object.freeze(Array.from({length:20},(_,index)=>`Навык ${index+1} ${'по условиям конкретной вакансии '.repeat(2).trim()}`));
+  const skills=Object.freeze(Array.from({length:20},(_,index)=>`Анализ показателя ${index+1} ${'по условиям конкретной вакансии '.repeat(2).trim()}`));
   const random=vi.spyOn(Math,'random');
   try{
    const skillsInLetter=()=>adaptResume(resume,{...vacancy,skills:[...skills],text:'React TypeScript Docker'}).coverLetter
-    .split('\n\n').find(paragraph=>paragraph.startsWith('Навыки, соответствующие требованиям вакансии: '))!
-    .replace('Навыки, соответствующие требованиям вакансии: ','').slice(0,-1).split(', ');
+    .split('\n\n').find(paragraph=>paragraph.startsWith('Обладаю навыками: '))!
+    .replace('Обладаю навыками: ','').slice(0,-1).split(', ');
    random.mockReturnValue(0);
-   expect(skillsInLetter()).toEqual([...skills.slice(1),skills[0]]);
+   expect(skillsInLetter()).toEqual(coverLetterSkills([...skills.slice(1),skills[0]]));
    random.mockReturnValue(0.999);
-   expect(skillsInLetter()).toEqual([...skills]);
+   expect(skillsInLetter()).toEqual(coverLetterSkills(skills));
   }finally{random.mockRestore();}
  });
  it('drops list markers and preserves the candidate’s grammatical forms',()=>{
@@ -72,14 +73,21 @@ describe('cover letter structure',()=>{
  });
  it('considers achievements beyond the first five lines that match a listed skill',()=>{
   const source=Array.from({length:6},(_,i)=>`Разрабатывал интерфейсы на React для проекта №${i+1}.`);
-  source.push('Привлёк 20 новых клиентов и увеличил объём продаж на 30%.');
+  source.push('Ускорил загрузку страниц на React на 30%.');
   expect(adaptResume(source.join('\n'),vacancy).coverLetter.split('\n\n')[2]).toContain('30%');
  });
- it('lists vacancy requirements separately from the candidate’s measurable result',()=>{
+ it('selects a financial achievement ahead of a larger unrelated result',()=>{
+  const text='Ускорила сборку React на 60%.\nПривлекла 20 клиентов в инвестиционные продукты и увеличила выручку на 30%.';
+  const role={...vacancy,title:'Директор по работе с ВИП-клиентами',text:'Персональное финансовое планирование и инвестиционные продукты.',skills:['Инвестиционная деятельность']};
+  const letter=adaptResume(text,role).coverLetter;
+  expect(letter).toContain('увеличила выручку на 30%');
+  expect(letter).not.toContain('ускорила сборку');
+ });
+ it('omits a measurable result that is unrelated to the vacancy',()=>{
   const letter=adaptResume('Выстроил процесс онбординга, сократил время выхода на 30%.\nИзучаю Docker.',
    {...vacancy,title:'Аналитик данных',text:'Требуется Docker.',skills:['Docker']}).coverLetter;
-  expect(letter).toContain('30%');
-  expect(letter).toContain('Навыки, соответствующие требованиям вакансии: Docker.');
+  expect(letter).not.toContain('30%');
+  expect(letter).toContain('Обладаю навыками: работы с Docker.');
   expect(letter).not.toContain('Изучаю Docker.');
  });
 });
