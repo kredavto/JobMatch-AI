@@ -1,11 +1,29 @@
 import {adaptResume, vacancyTitle} from './adapt';
+import {hhVacancyId} from '../lib/hh-vacancy-contract';
+import {editResume, type EditedResume} from './resume-editor';
 import {responseJson, VacancySchema} from './responses';
 import type {Vacancy} from './contracts';
 
+function cleanVacancyLink(value: string) {
+  const clean = value.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/gu, '')
+    .trim().replace(/^вакансия\s*[:：]\s*/iu, '');
+  return /^(?:[a-z0-9-]+\.)?hh\.ru\/vacancy\//i.test(clean) ? `https://${clean}` : clean;
+}
+
+export function pastedVacancyLink(value: string) {
+  const link = cleanVacancyLink(value);
+  return httpsVacancyUrl(link) ? link : '';
+}
+
 export function httpsVacancyUrl(value: string) {
+  const input = cleanVacancyLink(value);
   try {
-    const url = new URL(value.trim());
-    return value.trim().length > 12 && url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+    // Regional links and tracking parameters identify the same vacancy.
+    if (/^https:\/\/(?:[a-z0-9-]+\.)?hh\.ru\/vacancy\//i.test(input)) {
+      return `https://hh.ru/vacancy/${hhVacancyId(input)}`;
+    }
+    const url = new URL(input);
+    return input.length > 12 && input.length <= 2048 && url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
   } catch {
     return '';
   }
@@ -55,21 +73,20 @@ export function scheduleVacancy(
 
 export function scheduleAdaptation(
   resume: string, vacancy: Vacancy,
-  callbacks: {ready: (result: ReturnType<typeof adaptResume>) => void; failed: () => void},
+  callbacks: {ready: (result: EditedResume) => void; failed: () => void},
 ) {
-  // Yield a paint with the loading panel before invoking the synchronous local engine.
-  let timer: ReturnType<typeof setTimeout>;
-  const paint = setTimeout(() => {
-    timer = setTimeout(() => {
-      try {
-        callbacks.ready(adaptResume(resume, vacancy));
-      } catch {
-        callbacks.failed();
-      }
-    }, 0);
+  const controller = new AbortController();
+  const {signal} = controller;
+  const paint = setTimeout(async () => {
+    try {
+      const result = await editResume(resume, vacancy, signal);
+      if (!signal.aborted) callbacks.ready(result);
+    } catch {
+      if (!signal.aborted) callbacks.failed();
+    }
   }, 16);
   return () => {
     clearTimeout(paint);
-    clearTimeout(timer);
+    controller.abort();
   };
 }

@@ -24,3 +24,15 @@ test('unknown submit stays paused across retries without duplicate clicks',async
 test('unsaved form value does not count as confirmed resume save',async({page})=>{const port=await fixture(page,{saveAck:false}),journal=newBrowserJournal();expect(await runBrowserWorkflow(port,plan,journal,consent)).toEqual({state:'paused',reason:'save-unknown'});expect(await runBrowserWorkflow(port,plan,journal,consent)).toEqual({state:'paused',reason:'save-unknown'});await expect(page.locator('#fixture')).toHaveAttribute('data-save-count','1');await expect(page.locator('#fixture')).toHaveAttribute('data-submit-count','0');});
 
 test('without explicit current consent no browser action begins',async({page})=>{const port=await fixture(page);expect(await runBrowserWorkflow(port,plan,newBrowserJournal())).toEqual({state:'paused',reason:'consent-required'});await expect(page.locator('#fixture')).toHaveAttribute('data-save-count','0');await expect(page.locator('#fixture')).toHaveAttribute('data-submit-count','0');});
+
+test('does not submit when the saved resume changed after save verification',async({page})=>{
+ const port=await fixture(page),journal=newBrowserJournal();
+ const read=port.inspect;
+ let inspections=0;
+ port.inspect=async()=>{
+  const snapshot=await read();
+  return ++inspections===3?{...snapshot,savedTitle:'Другая редакция'}:snapshot;
+ };
+ expect(await runBrowserWorkflow(port,plan,journal,consent)).toEqual({state:'paused',reason:'save-unknown'});
+ await expect(page.locator('#fixture')).toHaveAttribute('data-submit-count','0');
+});
