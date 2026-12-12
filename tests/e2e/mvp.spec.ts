@@ -12,7 +12,7 @@ async function readResume(page:Page,text:string,name?:string){
 test('stale vacancy response cannot restore changed input',async({page})=>{
  let release!:()=>void;const wait=new Promise<void>(resolve=>{release=resolve;});
  await page.route('**/api/mvp/vacancy',async route=>{await wait;await route.fulfill({json:vacancy}).catch(()=>{});});
- await page.goto('/');await page.getByLabel('Ссылка на вакансию').fill(vacancy.url);await page.getByRole('button',{name:'Загрузить вакансию',exact:true}).click();await page.getByLabel('Ссылка на вакансию').fill('https://example.com/new');release();await expect(page.locator('.vacancy-loaded')).toHaveCount(0);await expect(page.getByRole('button',{name:'Адаптировать резюме',exact:true})).toBeDisabled();
+ await page.goto('/versions');await page.getByLabel('Ссылка на вакансию').fill(vacancy.url);await page.getByRole('button',{name:'Загрузить вакансию',exact:true}).click();await page.getByLabel('Ссылка на вакансию').fill('https://example.com/new');release();await expect(page.locator('.vacancy-loaded')).toHaveCount(0);await expect(page.getByRole('button',{name:'Адаптировать резюме',exact:true})).toBeDisabled();
 });
 
 
@@ -23,7 +23,7 @@ test('HH vacancy 403 blocks clicks, Enter and changed HH URLs but not public pag
   if(url.hostname.endsWith('hh.ru')){hhReads++;return route.fulfill({status:403,json:{error:'hh.ru отказал в доступе (чтение вакансии).'}});}
   publicReads++;return route.fulfill({json:vacancy});
  });
- await page.goto('/');const input=page.getByLabel('Ссылка на вакансию'),load=page.getByRole('button',{name:'Загрузить вакансию',exact:true});
+ await page.goto('/versions');const input=page.getByLabel('Ссылка на вакансию'),load=page.getByRole('button',{name:'Загрузить вакансию',exact:true});
  await input.fill('https://hh.ru/vacancy/12345');await load.click();
  await expect(load).toBeDisabled();await input.press('Enter');expect(hhReads).toBe(1);
  await input.fill('https://spb.hh.ru/vacancy/54321');await input.press('Enter');await expect(load).toBeDisabled();expect(hhReads).toBe(1);
@@ -40,7 +40,7 @@ test('late aborted vacancy refusal cannot block a newer URL',async({page})=>{
   if(route.request().postDataJSON().url.includes('hh.ru')){await waiting;await route.fulfill({status:403,json:{error:'Late refusal'}}).catch(()=>{});}
   else await route.fulfill({json:vacancy});
  });
- await page.goto('/');const input=page.getByLabel('Ссылка на вакансию'),load=page.getByRole('button',{name:'Загрузить вакансию',exact:true});
+ await page.goto('/versions');const input=page.getByLabel('Ссылка на вакансию'),load=page.getByRole('button',{name:'Загрузить вакансию',exact:true});
  await input.fill('https://hh.ru/vacancy/12345');await load.click();await input.fill(vacancy.url);await load.click();release();
  await expect(page.locator('.vacancy-loaded')).toContainText(vacancy.title);
  await expect(page.getByRole('button',{name:'Разрешить повтор после проверки доступа'})).toHaveCount(0);
@@ -48,7 +48,7 @@ test('late aborted vacancy refusal cannot block a newer URL',async({page})=>{
 
 test('file profile save, reload, select, adapt, replace and delete without sending resume',async({page})=>{
  const disallowed:string[]=[];page.on('request',r=>{if(/\/api\/mvp\/(import|adapt|export|hh)/.test(new URL(r.url()).pathname))disallowed.push(r.url());});
- await page.route('**/api/mvp/vacancy',route=>route.fulfill({json:vacancy}));await page.goto('/');
+ await page.route('**/api/mvp/vacancy',route=>route.fulfill({json:vacancy}));await page.goto('/versions');
  await expect(page.locator('input[type=file]')).toHaveCount(1);await expect(page.locator('input[type=password],textarea,[contenteditable=true]')).toHaveCount(0);
  await page.getByLabel('Название профиля',{exact:true}).fill('Синтетический профиль');await readResume(page,'Работал с Excel и CRM в синтетической компании.');
  await page.getByRole('button',{name:'Сохранить и выбрать',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Профиль сохранён'})).toBeVisible();
@@ -63,7 +63,7 @@ test('file profile save, reload, select, adapt, replace and delete without sendi
  page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Удалить профиль',exact:true}).click();await page.reload();await expect(page.getByLabel('Сохранённые профили').locator('option')).toHaveCount(1);expect(disallowed).toEqual([]);
 });
 test('unsaved file does not survive reload and mobile layout fits',async({page})=>{
- await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await page.setViewportSize({width:390,height:844});await page.goto('/versions');
  await page.getByLabel('Название профиля',{exact:true}).fill('Временный');await readResume(page,'Синтетический опыт разработки SQL отчётов.');await page.getByRole('button',{name:'Использовать без сохранения'}).click();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.reload();await expect(page.getByLabel('Файл резюме',{exact:true})).toHaveValue('');await expect(page.getByRole('button',{name:'Использовать без сохранения',exact:true})).toBeDisabled();
 });
@@ -75,7 +75,7 @@ test('synthetic rewrite preview is read-only and can be rejected without network
 test('mobile copy fallback selects exact resume without network mutation',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('denied');}}});});
  const mutations:string[]=[];page.on('request',r=>{if(r.method()!=='GET'&&!r.url().endsWith('/api/mvp/vacancy'))mutations.push(r.url());});
- await page.route('**/api/mvp/vacancy',route=>route.fulfill({json:vacancy}));await page.goto('/');await page.getByLabel('Название профиля',{exact:true}).fill('Временный тест');await readResume(page,'Работал с Excel и CRM в синтетической компании.');await page.getByRole('button',{name:'Использовать без сохранения',exact:true}).click();await page.getByLabel('Ссылка на вакансию').fill(vacancy.url);await page.getByRole('button',{name:'Загрузить вакансию',exact:true}).click();await page.getByRole('button',{name:'Адаптировать резюме',exact:true}).click();
+ await page.route('**/api/mvp/vacancy',route=>route.fulfill({json:vacancy}));await page.goto('/versions');await page.getByLabel('Название профиля',{exact:true}).fill('Временный тест');await readResume(page,'Работал с Excel и CRM в синтетической компании.');await page.getByRole('button',{name:'Использовать без сохранения',exact:true}).click();await page.getByLabel('Ссылка на вакансию').fill(vacancy.url);await page.getByRole('button',{name:'Загрузить вакансию',exact:true}).click();await page.getByRole('button',{name:'Адаптировать резюме',exact:true}).click();
  await page.getByRole('button',{name:'Копировать: Текст адаптированного резюме',exact:true}).click();await expect(page.getByText('Текст выделен. Используйте команду «Копировать» в меню устройства. Автоматическое копирование не выполнялось.',{exact:true})).toBeVisible();
  const selection=await page.getByLabel('Текст адаптированного резюме',{exact:true}).evaluate((el:HTMLTextAreaElement)=>({start:el.selectionStart,end:el.selectionEnd,length:el.value.length}));expect(selection).toEqual({start:0,end:selection.length,length:selection.length});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(mutations).toEqual([]);
 });
@@ -84,7 +84,7 @@ test('mobile explicit version survives reload and profile deletion, preserves so
  await page.setViewportSize({width:390,height:844});
  const source='Синтетический пример: составлял отчёты Excel и работал с CRM.';
  const leaked:string[]=[];page.on('request',r=>{if((r.postData()||'').includes(source))leaked.push(r.url());});
- await page.route('**/api/mvp/vacancy',route=>route.fulfill({json:vacancy}));await page.goto('/');
+ await page.route('**/api/mvp/vacancy',route=>route.fulfill({json:vacancy}));await page.goto('/versions');
  await page.getByLabel('Название профиля',{exact:true}).fill('Тест версии');await readResume(page,source);await page.getByRole('button',{name:'Сохранить и выбрать',exact:true}).click();
  const profiles=await page.evaluate(()=>localStorage.getItem('jobmatch.local-profiles.v1'));
  await page.getByLabel('Ссылка на вакансию').fill(vacancy.url);await page.getByRole('button',{name:'Загрузить вакансию',exact:true}).click();await page.getByRole('button',{name:'Адаптировать резюме',exact:true}).click();
@@ -101,13 +101,13 @@ test('mobile explicit version survives reload and profile deletion, preserves so
 
 test('corrupt version storage is preserved and does not block unsaved profile use',async({page})=>{
  await page.addInitScript(()=>localStorage.setItem('jobmatch.local-versions.v1','corrupt'));
- await page.goto('/');await expect(page.getByRole('alert').filter({hasText:'Не удалось прочитать версии'})).toBeVisible();
+ await page.goto('/versions');await expect(page.getByRole('alert').filter({hasText:'Не удалось прочитать версии'})).toBeVisible();
  await page.getByLabel('Название профиля',{exact:true}).fill('Синтетика');await readResume(page,'Синтетический опыт работы с Excel.');await page.getByRole('button',{name:'Использовать без сохранения',exact:true}).click();
  expect(await page.evaluate(()=>localStorage.getItem('jobmatch.local-versions.v1'))).toBe('corrupt');
 });
 
 test('quota failure leaves current comparison and profile intact without reporting save',async({page})=>{
- await page.route('**/api/mvp/vacancy',route=>route.fulfill({json:vacancy}));await page.goto('/');
+ await page.route('**/api/mvp/vacancy',route=>route.fulfill({json:vacancy}));await page.goto('/versions');
  await page.getByLabel('Название профиля',{exact:true}).fill('Синтетика квоты');await readResume(page,'Синтетический опыт: отчёты Excel и работа с CRM.');await page.getByRole('button',{name:'Использовать без сохранения',exact:true}).click();
  await page.getByLabel('Ссылка на вакансию').fill(vacancy.url);await page.getByRole('button',{name:'Загрузить вакансию',exact:true}).click();await page.getByRole('button',{name:'Адаптировать резюме',exact:true}).click();
  const result=await page.getByLabel('Текст адаптированного резюме',{exact:true}).inputValue();
@@ -124,7 +124,7 @@ test('fresh unnamed resume file can adapt without saving; blank explicit save wr
   Storage.prototype.setItem=function(key:string,value:string){if(this===localStorage)writes.push(key);return setItem.call(this,key,value);};
  });
  await page.route('**/api/mvp/vacancy',route=>route.fulfill({json:vacancy}));
- await page.goto('/');
+ await page.goto('/versions');
  const name=page.getByLabel('Название профиля',{exact:true});
  await expect(name).toHaveValue('');
  await readResume(page,source);
@@ -151,7 +151,7 @@ test('previous text-only saved profile cannot be used until replaced by a file',
  await page.addInitScript(()=>localStorage.setItem('jobmatch.local-profiles.v1',JSON.stringify({version:1,profiles:[{
   id:'11111111-1111-4111-8111-111111111111',name:'Старый профиль',text:'Синтетическое резюме, которое раньше было вставлено текстом.',
  }]})));
- await page.goto('/');
+ await page.goto('/versions');
  await page.getByLabel('Сохранённые профили').selectOption({label:'Старый профиль (нужен файл)'});
  await expect(page.getByText(/Этот профиль был создан из текста/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Использовать без сохранения',exact:true})).toBeDisabled();
@@ -160,7 +160,7 @@ test('previous text-only saved profile cannot be used until replaced by a file',
 });
 
 test('empty or unsupported file has an error and never enables adaptation',async({page})=>{
- await page.goto('/');
+ await page.goto('/versions');
  for(const item of [{name:'empty.txt',mimeType:'text/plain',buffer:Buffer.alloc(0)},{name:'unsupported.js',mimeType:'text/javascript',buffer:Buffer.from('Синтетический текст, не разрешённый формат.')}]) {
   await page.getByLabel('Файл резюме').setInputFiles(item);
   await page.getByRole('button',{name:'Прочитать файл',exact:true}).click();
@@ -177,7 +177,7 @@ test('replacing a file discards an older delayed read',async({page})=>{
    return read.call(this);
   };
  });
- await page.goto('/');
+ await page.goto('/versions');
  await chooseResume(page,'Первое синтетическое резюме, которое больше не нужно.','slow.txt');
  await page.getByRole('button',{name:'Прочитать файл',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>typeof Reflect.get(window,'__releaseRead'))).toBe('function');
@@ -198,7 +198,7 @@ for(const [extension,mimeType] of [
   const expected=fixture('word97-expected.txt').toString('utf8').trim();
   const writes:string[]=[],outside:string[]=[];
   const origin=new URL(baseURL!).origin;
-  await page.goto('/');
+  await page.goto('/versions');
   page.on('request',request=>{
    const url=new URL(request.url());
    if(url.origin!==origin)outside.push(url.origin);
@@ -227,7 +227,7 @@ test('hh source and result handoffs leave JobMatch open and do not submit data t
  });
  await context.route('**/api/mvp/vacancy',route=>{sent.push(route.request().postDataJSON());return route.fulfill({json:hhVacancy});});
  await context.route(/\/api\/mvp\/(hh|import|adapt|export)(?:\/|$)|\/api\/rewrite-pilot/,route=>{forbidden.push(new URL(route.request().url()).pathname);return route.abort();});
- await page.goto('/');
+ await page.goto('/versions');
  await expect(page.locator('input[type=password]')).toHaveCount(0);
  await expect(page.getByRole('link',{name:'Перейти к сохранению на hh.ru'})).toHaveCount(0);
  const mainUrl=page.url();
@@ -278,7 +278,7 @@ test('hh source and result handoffs leave JobMatch open and do not submit data t
 test('lookalike vacancy gets no hh save or apply handoff',async({page})=>{
  const url='https://hh.ru.example.com/vacancy/139363612';
  await page.route('**/api/mvp/vacancy',route=>route.fulfill({json:{...vacancy,url}}));
- await page.goto('/');
+ await page.goto('/versions');
  await readResume(page,'Работал с Excel и CRM в вымышленной компании.');
  await page.getByRole('button',{name:'Использовать без сохранения',exact:true}).click();
  await page.getByLabel('Ссылка на вакансию').fill(url);

@@ -50,18 +50,18 @@ for(const kind of ['native pdf','scan pdf','png'] as const){
   expect(workerHeaders['content-security-policy']).toContain("script-src 'self' 'wasm-unsafe-eval'");
   expect(workerHeaders['content-security-policy']).toContain("connect-src 'self'");
   expect(assets).toEqual([]);
-  await page.getByLabel('Файл резюме',{exact:true}).setInputFiles({name:kind==='png'?'resume.png':'resume.pdf',mimeType:kind==='png'?'image/png':'application/pdf',buffer:kind==='png'?png:kind==='native pdf'?searchable:scan});
-  await page.getByRole('button',{name:'Прочитать файл',exact:true}).click();
-  await expect(page.getByText('Файл прочитан. Выберите, как использовать резюме.')).toBeVisible({timeout:45000});
-  await page.getByText('Проверить извлечённый текст',{exact:true}).click();
-  const output=page.getByLabel('Извлечённый текст для проверки');
+  const filename=kind==='png'?'resume.png':'resume.pdf';
+  await page.locator('input[type=file]').setInputFiles({name:filename,mimeType:kind==='png'?'image/png':'application/pdf',buffer:kind==='png'?png:kind==='native pdf'?searchable:scan});
+  if(kind!=='native pdf')await expect(page.getByText('Распознаём скан…')).toBeVisible();
+  await expect(page.getByRole('button',{name:filename,exact:true})).toHaveAttribute('aria-pressed','true',{timeout:45000});
+  const output=await page.evaluate(()=>JSON.parse(localStorage.getItem('jobmatch.last-resume.v1')||'null')?.text);
   if(kind==='native pdf'){
-   expect(await output.textContent()).toBe(lines.join('\n'));
+   expect(output).toBe(lines.join('\n'));
    expect(assets.some(path=>path.includes('/ocr-'))).toBe(false);
   }else{
-   await expect(output).toHaveText(/Инженер по данным/iu);
-   await expect(output).toHaveText(/17 отч[её]тов/iu);
-   await expect(output).toHaveText(/Built 17 reports with Python/iu);
+   expect(output).toMatch(/Инженер по данным/iu);
+   expect(output).toMatch(/17 отч[её]тов/iu);
+   expect(output).toMatch(/Built 17 reports with Python/iu);
    expect(assets).toEqual(expect.arrayContaining(['/resume-assets/ocr-7.0.0/lang/rus.traineddata.gz','/resume-assets/ocr-7.0.0/lang/eng.traineddata.gz']));
   }
   expect(assets).toContain(engine);

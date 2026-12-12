@@ -1,6 +1,12 @@
 /* Only public, fixed assets enter Cache Storage. No API, document or draft caching. */
-const CACHE = 'jobmatch-public-v2';
-const ASSETS = ['/offline.html', '/icon.svg', '/icon-192.png', '/icon-512.png'];
+const buildId = new URL(self.location.href).searchParams.get('buildId') || 'development';
+const CACHE = 'jobmatch-public-' + buildId;
+const ASSETS = [
+  '/offline.html', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
+  '/apple-touch-icon.png', '/manifest.webmanifest', '/brand/ar-mono.webp', '/brand/ar-lockup.webp',
+  ...['manrope-400', 'manrope-500', 'manrope-600', 'unbounded-600', 'unbounded-700']
+    .flatMap(font => ['latin', 'cyrillic'].map(subset => '/fonts/' + font + '-' + subset + '.woff2')),
+];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(path => new Request(path, {credentials: 'omit', cache: 'reload'})))).then(() => self.skipWaiting()));
 });

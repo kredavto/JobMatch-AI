@@ -81,7 +81,7 @@ function canvasFor(width:number,height:number){
  return canvas;
 }
 
-export async function extractPdfResume(file:File,externalSignal?:AbortSignal):Promise<string>{
+export async function extractPdfResume(file:File,externalSignal?:AbortSignal,onOcr?:()=>void):Promise<string>{
  assertInput(file);
  const scope=importDeadline(externalSignal);
  const signal=scope.signal;
@@ -126,6 +126,7 @@ export async function extractPdfResume(file:File,externalSignal?:AbortSignal):Pr
      const render=page.render({canvas,viewport,background:'#ffffff',annotationMode:0});
      try{
       await withImportBounds(render.promise,signal);
+      if(!ocr)onOcr?.();
       ocr??=createResumeOcr(signal);
       const scanned=await ocr.recognize(canvas);
       if(!HAS_WORD.test(scanned))throw new ResumeImageImportError('На одной из страниц PDF не удалось распознать текст. Загрузите более чёткий скан или PDF с текстовым слоем.');

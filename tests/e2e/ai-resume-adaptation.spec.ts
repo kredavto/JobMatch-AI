@@ -7,7 +7,7 @@ const preview={format:'jobmatch-ai-resume-adaptation-v1',generator:'ai-selected-
 async function openEditor(page:import('@playwright/test').Page){
  await page.setViewportSize({width:390,height:844});
  await page.route('**/api/service',route=>{if(route.request().method()==='GET')return route.fulfill({json:state});const req=parseVacancy(state.vacancy);return route.fulfill({json:{analysis:match(state.facts,req),edits:propose(state.facts,req)}});});
- await page.goto('/');await page.getByRole('navigation').getByRole('button',{name:'Анализ вакансии',exact:true}).click();await page.getByRole('button',{name:'Проанализировать →'}).click();
+ await page.goto('/workspace');await page.getByRole('navigation').getByRole('button',{name:'Анализ вакансии',exact:true}).click();await page.getByRole('button',{name:'Проанализировать →'}).click();
  return page.getByRole('region',{name:'AI-адаптация резюме · эксперимент'});
 }
 test('click requires consent; manually select and review before literal draft; no writes',async({page})=>{

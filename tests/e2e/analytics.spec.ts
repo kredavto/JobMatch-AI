@@ -11,7 +11,7 @@ test('cohort comparison, version filtering and exported selection work on mobile
  test.setTimeout(60000);page.setDefaultTimeout(10000);
  await page.setViewportSize({width:390,height:844});
  await page.route('**/api/service',r=>r.fulfill({json:workspace}));
- await page.goto('/');await page.getByRole('navigation').getByRole('button',{name:'Аналитика',exact:true}).click();
+ await page.goto('/workspace');await page.getByRole('navigation').getByRole('button',{name:'Аналитика',exact:true}).click();
  await page.getByLabel('Начало периода (UTC)').fill('2026-10-10');await page.getByLabel('Конец периода (UTC)').fill('2026-10-11');
  const comparison=page.getByRole('region',{name:'Сравнение с предыдущим периодом',exact:true});
  await expect(comparison.getByRole('row').nth(1)).toContainText('100% (1/1)');
