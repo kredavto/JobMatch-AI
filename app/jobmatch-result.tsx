@@ -25,7 +25,7 @@ export function ResultPanel({result, vacancy, onReset}: {
   const [feedback, setFeedback] = useState('');
   const [exporting, setExporting] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const copyRequest = useRef(0);
+  const copyRequest = useRef({generation: 0});
   const exportRequest = useRef<AbortController | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -37,24 +37,25 @@ export function ResultPanel({result, vacancy, onReset}: {
 
   useEffect(() => {
     heading.current?.focus();
+    const request = copyRequest.current;
     return () => {
-      copyRequest.current++;
+      request.generation++;
       if (copyTimer.current !== null) clearTimeout(copyTimer.current);
       exportRequest.current?.abort();
     };
   }, []);
 
   function selectTab(value: Tab) {
-    copyRequest.current++;
+    copyRequest.current.generation++;
     setTab(value);
     setFeedback('');
     setCopied(null);
   }
 
   async function copy() {
-    const attempt = ++copyRequest.current;
+    const attempt = ++copyRequest.current.generation;
     const outcome = await copyResultText(text, navigator.clipboard?.writeText?.bind(navigator.clipboard));
-    if (attempt !== copyRequest.current) return;
+    if (attempt !== copyRequest.current.generation) return;
     if (outcome !== 'copied') {
       setFeedback('Выделите текст в карточке и скопируйте его вручную.');
       return;

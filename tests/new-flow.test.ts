@@ -35,7 +35,7 @@ describe('ссылка → файл → готово', () => {
 
   it('отменяет предыдущий запрос и игнорирует запоздалый ответ', async () => {
     let resolve!: (response: Response) => void;
-    const fetch = vi.fn((_url: string, _init: RequestInit) => new Promise<Response>(done => {resolve = done;}));
+    const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() => new Promise<Response>(done => {resolve = done;}));
     vi.stubGlobal('fetch', fetch);
     const callbacks = vacancyCallbacks();
     const cancel = scheduleVacancy(vacancy.url, callbacks);

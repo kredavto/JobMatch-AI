@@ -42,15 +42,22 @@ export default function Home() {
   const canonicalUrl = httpsVacancyUrl(url);
 
   useEffect(() => {
-    try {
-      const stored = readProfiles(localStorage.getItem(PROFILE_STORAGE_KEY));
-      setProfiles(stored);
-      const last = ProfileSchema.safeParse(JSON.parse(localStorage.getItem(LAST_PROFILE) ?? 'null'));
-      if (last.success) setResume(stored.find(item => item.id === last.data.id) ?? last.data);
-    } catch {
-      setResumeError('Не удалось прочитать сохранённые профили.');
-    }
-    return () => activeFile.current?.abort();
+    let mounted = true;
+    queueMicrotask(() => {
+      if (!mounted) return;
+      try {
+        const stored = readProfiles(localStorage.getItem(PROFILE_STORAGE_KEY));
+        setProfiles(stored);
+        const last = ProfileSchema.safeParse(JSON.parse(localStorage.getItem(LAST_PROFILE) ?? 'null'));
+        if (last.success) setResume(stored.find(item => item.id === last.data.id) ?? last.data);
+      } catch {
+        setResumeError('Не удалось прочитать сохранённые профили.');
+      }
+    });
+    return () => {
+      mounted = false;
+      activeFile.current?.abort();
+    };
   }, []);
 
   useEffect(() => {
