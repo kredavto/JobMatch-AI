@@ -1,0 +1,87 @@
+import {useState} from 'react';
+import {eligibleEvidence} from '../mvp/eligible-evidence';
+import {cleanQuote} from '../mvp/adapt';
+import type {EditedResume} from '../mvp/resume-editor';
+
+function summary(result:EditedResume) {
+  const rows = [...eligibleEvidence(result.text.slice(result.title.length))].map(cleanQuote);
+  return [...new Set(rows.filter(row => row.length >= 30 && row.length <= 450 &&
+    !/^(?:навыки|обязанности|образование|\d{4}|опыт работы)/iu.test(row)))].slice(0,3).join('\n\n');
+}
+type Row={id:string;title:string};
+export default function HHAssistant({result,vacancy}:{result:EditedResume;vacancy:string}) {
+  const [about,setAbout]=useState(()=>summary(result));
+  const [rows,setRows]=useState<Row[]>([]);
+  const [id,setId]=useState('');
+  const [consent,setConsent]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  const [stage,setStage]=useState('list');
+  const [url,setUrl]=useState('');
+  const [query,setQuery]=useState('');
+  const [options,setOptions]=useState<string[]>([]);
+  const [review,setReview]=useState(false);
+  const [letter,setLetter]=useState(result.coverLetter);
+  const locked=stage!=='list'&&stage!=='start';
+  async function request(action:string,selection=query){
+    const token=location.hash.match(/^#hh-agent=([a-f0-9]{64})$/)?.[1];
+    if(!token){setMessage('Откройте личную ссылку, которую показывает локальный помощник на компьютере. В обычной вкладке доступен ручной перенос.');return;}
+    setBusy(true);
+    setMessage('');
+    if(action==='start'||action==='specialize')setStage('verify');
+    try{
+      const response=await fetch('/local-hh',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        body:JSON.stringify(action==='list'?{action}:{action,id,query:selection,title:result.title,about,vacancy,consent,letter:action==='review'?letter:undefined})});
+      if(!response.ok)throw Error();
+      const data=await response.json();
+      if(data.state==='list'){setRows(data.rows);setStage('start');}
+      if(data.state==='specialty'){
+        setOptions(data.options??[]);
+        setStage('specialty');
+        if(data.options?.length===0)setMessage('Совпадений нет. Измените запрос.');
+      }
+      if(data.state==='paused')setMessage(data.message);
+      if(data.state==='saved'){setUrl(data.url);setStage('saved');}
+      if(data.state==='review')setMessage('Проверьте резюме и письмо в браузере помощника. Отклик ещё не отправлен.');
+    }catch{
+      setMessage(action==='review'?'Не удалось подтвердить заполнение формы. Проверьте её в браузере помощника. Отклик не отправлен.':
+        'Проверьте вход и открытую страницу hh.ru в браузере помощника. Сохранение не подтверждено.');
+    }finally{setBusy(false);}
+  }
+  return <section className="job-card hh-transfer" aria-label="Помощник hh.ru">
+    <h3>Перенос на hh.ru</h3>
+    <p>Дубликат публикуется с видимостью оригинала. Изменятся только название и раздел «О себе» в копии.</p>
+    <label>Название<input readOnly value={result.title}/></label>
+    <label>О себе<textarea rows={7} maxLength={4000} value={about} disabled={busy||locked} onChange={e=>setAbout(e.target.value)}/></label>
+    {!locked&&<button className="job-outline" onClick={async()=>{
+      try{await navigator.clipboard.writeText(about);setMessage('Раздел «О себе» скопирован.');}catch{setMessage('Выделите текст и скопируйте вручную.');}
+    }} disabled={!about.trim()}>Скопировать «О себе»</button>}
+    {stage==='list'&&<><p>Для автоматического переноса нужен локальный помощник JobMatch с открытым аккаунтом hh.ru. На телефоне используйте его личную HTTPS-ссылку.</p>
+      <button className="job-outline" disabled={busy} onClick={()=>request('list')}>Загрузить мои резюме</button></>}
+    {stage==='start'&&<>
+      <label>Исходное резюме<select value={id} disabled={busy} onChange={e=>{setId(e.target.value);setConsent(false);}}>
+        <option value="">Выберите оригинал</option>{rows.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
+      </select></label>
+      <label><input type="checkbox" checked={consent} disabled={!id||busy} onChange={e=>setConsent(e.target.checked)}/> Проверил текст и разрешаю публикацию копии. Автоматизация ограничена правилами hh.ru и может привести к блокировке.</label>
+      <button className="job-copy" disabled={!id||!consent||!about.trim()||busy} onClick={()=>request('start')}>Создать дубликат на hh.ru</button>
+    </>}
+    {stage==='specialty'&&<>
+      <label>Уточните специальность<input value={query} maxLength={80} disabled={busy} placeholder="Например, работа с клиентами" onChange={e=>{setQuery(e.target.value);setOptions([]);}}/></label>
+      <button className="job-outline" disabled={busy||query.trim().length<3} onClick={()=>request('search')}>Найти специальность</button>
+      {options.length>0&&<p>Выберите специальность для публикации копии и сохранения текста.</p>}
+      {options.map(option=><button key={option} className="job-outline" disabled={busy} onClick={()=>request('specialize',option)}>{option}</button>)}
+      <button className="job-outline" disabled={busy} onClick={()=>setStage('verify')}>Завершить в браузере помощника</button>
+    </>}
+    {stage==='verify'&&<button className="job-copy" disabled={busy} onClick={()=>request('verify')}>Проверить копию и сохранить текст</button>}
+    {stage==='saved'&&<>
+      <a className="job-outline" href={url} target="_blank" rel="noopener noreferrer">Открыть сохранённое резюме</a>
+      {!review?<button className="job-copy" onClick={()=>setReview(true)}>Отправить отклик</button>:<>
+        <h3>Проверка отклика</h3><p>{result.title}</p>
+        <label>Сопроводительное письмо<textarea rows={9} value={letter} onChange={e=>setLetter(e.target.value)}/></label>
+        <p>Финальная отправка — вручную на hh.ru.</p>
+        <button className="job-copy" disabled={busy||!letter.trim()} onClick={()=>request('review')}>Заполнить форму на hh.ru</button>
+      </>}
+    </>}
+    <p role="status">{busy?'Проверяем данные…':message}</p>
+  </section>;
+}

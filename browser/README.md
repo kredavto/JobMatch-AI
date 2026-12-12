@@ -1,6 +1,35 @@
-# Browser workflow prototype
+# Локальный помощник JobMatch для hh.ru
 
-This folder is a transport-independent workflow contract, not an operational hh.ru connector. It is not imported by the application, has no real hh selectors, and does not connect to any user account. The Playwright fixture uses `page.setContent` with invented IDs and no network.
+Экспериментальный режим. Перед использованием проверьте [условия hh.ru](https://hh.ru/account/agreement), в частности пункты 4.1.3 и 8.8. Автоматизированное чтение ограничено, есть риск блокировки. Используйте на реальном сайте только при наличии разрешения площадки. Автоматическая отправка отклика отсутствует.
+
+## Запуск на компьютере
+
+Из корня проекта после установки зависимостей выполните
+
+```sh
+npx playwright install chromium
+npm run build
+npm run hh-agent
+```
+
+Войдите на hh.ru в отдельном окне Chromium. Откройте личную ссылку из терминала в браузере. Она даёт управление помощником в пределах текущего запуска. Не передавайте её другим людям. Чтобы прекратить доступ, завершите процесс и закройте отдельное окно. Сессия обычного Chrome не импортируется.
+
+1. Вставьте ссылку на вакансию. Если локально не настроен импорт вакансий hh.ru, оставьте ссылку в поле и нажмите «Вставить текст». Начните описание с точного названия должности. Загрузите файл резюме.
+2. Проверьте раздел «О себе». Это редактируемая выборка из резюме. Нажмите «Загрузить мои резюме», выберите оригинал и подтвердите публикацию дубликата. При сохранении копии hh.ru может сразу опубликовать её с видимостью оригинала.
+3. Если нужно, найдите специальность и нажмите на подходящий вариант. Если мастер hh.ru отличается, завершите его в окне помощника, откройте новую карточку и нажмите «Проверить копию и сохранить текст». При сбое сначала проверьте список вручную. Не запускайте повторное дублирование.
+4. После сверки текста «Отправить отклик» открывает предварительную форму. Исправьте письмо и выберите «Заполнить форму на hh.ru». Проверьте вакансию, резюме и письмо в окне помощника. Если форма отличается, перенесите письмо вручную. Финальную отправку выполняете вы.
+
+## Доступ с телефона
+
+Компьютер должен оставаться включённым. Укажите JOBMATCH_PRIVATE_ORIGIN (например https://jobmatch.home.example:3210), JOBMATCH_BIND (частный IP компьютера), JOBMATCH_TLS_KEY и JOBMATCH_TLS_CERT (пути к ключу и цепочке сертификатов). Имя должно разрешаться на телефоне, сертификат должен быть доверенным на устройстве. Запустите npm run hh-agent и откройте личную ссылку на телефоне в Safari или Chrome. Используйте только доверенную частную сеть. Не публикуйте этот сервер в интернете. Обычная ссылка Vercel не подключена к помощнику.
+
+## Проверка без реального аккаунта
+
+После сборки выполните npx playwright install chromium webkit, затем node browser/check-transfer.mjs --wizard и node browser/check-transfer.mjs. Используется настоящий локальный HTTP-обработчик. Вакансия и страницы hh.ru подменены тестовыми данными. Два мобильных профиля проверяют интерфейс, а не физические устройства, локальную сеть или сертификаты. После изменения интерфейса hh.ru потребуется повторная проверка селекторов.
+
+# Изолированный прототип отклика
+
+The original hh-workflow.ts is a transport-independent workflow contract, not an operational hh.ru connector. It is not imported by the application, has no real hh selectors, and does not connect to any user account. The Playwright fixture uses `page.setContent` with invented IDs and no network.
 
 The intended session boundary is a browser already signed in by its owner. JobMatch must not collect passwords, copy cookie stores, persist authentication state, or bypass CAPTCHA/security pages. A future local extension or browser host would require the user's explicit installation/access approval and a separately reviewed implementation; no such component is installed or granted access here.
 

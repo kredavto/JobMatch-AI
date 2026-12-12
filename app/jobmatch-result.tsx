@@ -1,3 +1,4 @@
+import HHAssistant from './hh-assistant';
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {JobIcon} from './jobmatch-icons';
 import {HH_RESUMES} from './hh-guided-handoff';
@@ -166,6 +167,7 @@ export function ResultPanel({result, originalResume, vacancy, onReset}: {
       </a>
       <p>Скопируйте адаптированное резюме, откройте список на hh.ru и создайте отдельное резюме или дубликат. Перенесите нужные формулировки и сохраните изменения на hh.ru.</p>
     </section>}
+    {destinationIsHH && <div hidden={!resumeTab}><HHAssistant result={result} vacancy={destination}/></div>}
     {copyLetterAndOpen && <p className="job-result-note">В форме отклика на hh.ru выберите сохранённое резюме и вставьте письмо.</p>}
     <p className="job-result-note">Проверьте факты и цифры перед отправкой: JobMatch расставляет акценты, но не придумывает опыт.</p>
   </>;

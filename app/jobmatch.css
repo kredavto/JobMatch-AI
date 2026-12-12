@@ -150,3 +150,13 @@
 .job-hh-save { margin-top: 16px; }
 .job-hh-save .job-outline { height: auto; min-height: 44px; }
 .job-hh-save p { margin-top: 8px; max-width: 70ch; font-size: 13px; }
+
+.hh-transfer { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin-top:20px; overflow-wrap:anywhere; }
+.hh-transfer p { color:var(--muted); font-size:14px; margin:0; }
+.hh-transfer input:not([type=checkbox]), .hh-transfer textarea, .hh-transfer select {
+  display:block; width:100%; min-width:0; margin-top:6px; padding:12px; color:var(--ink);
+  background:var(--bg-2); border:1px solid var(--line); border-radius:12px; font:inherit; font-size:16px;
+}
+.hh-transfer textarea { resize:vertical; line-height:1.55; }
+.hh-transfer button, .hh-transfer a { white-space:normal; height:auto; min-height:48px; padding:10px; text-align:center; }
+.hh-transfer button:disabled { opacity:.55; cursor:default; }
