@@ -1,0 +1,154 @@
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {JobIcon} from './jobmatch-icons';
+import {copyResultText} from '../mvp/copy-text';
+import {httpsVacancyUrl, isHHVacancy} from '../mvp/link-file-flow';
+import type {adaptResume} from '../mvp/adapt';
+import type {Vacancy} from '../mvp/contracts';
+
+const mobileQuery = '(max-width: 700px)';
+function subscribeMobile(listener: () => void) {
+  const media = matchMedia(mobileQuery);
+  media.addEventListener('change', listener);
+  return () => media.removeEventListener('change', listener);
+}
+const isMobile = () => matchMedia(mobileQuery).matches;
+const desktop = () => false;
+
+type Tab = 'resume' | 'letter';
+
+export function ResultPanel({result, vacancy, onReset}: {
+  result: ReturnType<typeof adaptResume>; vacancy: Vacancy; onReset: () => void;
+}) {
+  const [tab, setTab] = useState<Tab>('resume');
+  const [expanded, setExpanded] = useState(false);
+  const [copied, setCopied] = useState<Tab | null>(null);
+  const [feedback, setFeedback] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyRequest = useRef(0);
+  const exportRequest = useRef<AbortController | null>(null);
+  const tabs = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const mobile = useSyncExternalStore(subscribeMobile, isMobile, desktop);
+  const limit = mobile ? 3 : 5;
+  const resumeTab = tab === 'resume';
+  const text = resumeTab ? result.text : result.coverLetter;
+  const destination = httpsVacancyUrl(vacancy.url);
+
+  useEffect(() => {
+    heading.current?.focus();
+    return () => {
+      copyRequest.current++;
+      if (copyTimer.current !== null) clearTimeout(copyTimer.current);
+      exportRequest.current?.abort();
+    };
+  }, []);
+
+  function selectTab(value: Tab) {
+    copyRequest.current++;
+    setTab(value);
+    setFeedback('');
+    setCopied(null);
+  }
+
+  async function copy() {
+    const attempt = ++copyRequest.current;
+    const outcome = await copyResultText(text, navigator.clipboard?.writeText?.bind(navigator.clipboard));
+    if (attempt !== copyRequest.current) return;
+    if (outcome !== 'copied') {
+      setFeedback('Выделите текст в карточке и скопируйте его вручную.');
+      return;
+    }
+    setFeedback('');
+    setCopied(tab);
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => setCopied(null), 2000);
+  }
+
+  async function download(format: 'docx' | 'pdf') {
+    if (exportRequest.current) return;
+    const controller = new AbortController();
+    exportRequest.current = controller;
+    setExporting(true);
+    setFeedback('');
+    const timeout = setTimeout(() => controller.abort('timeout'), 30_000);
+    try {
+      const expected = format === 'pdf' ? 'application/pdf'
+        : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      const response = await fetch('/api/mvp/export', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, signal: controller.signal,
+        body: JSON.stringify({format, title: result.title, text: result.text}),
+      });
+      if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== expected) throw Error();
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `jobmatch-resume.${format}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch {
+      if (!controller.signal.aborted || controller.signal.reason === 'timeout') {
+        setFeedback(`Не удалось скачать ${format.toUpperCase()}. Повторите попытку.`);
+      }
+    } finally {
+      clearTimeout(timeout);
+      exportRequest.current = null;
+      if (!controller.signal.aborted || controller.signal.reason === 'timeout') setExporting(false);
+    }
+  }
+
+  return <>
+    <div className="job-result-heading">
+      <span className="job-success"><JobIcon name="check"/></span>
+      <div>
+        <h1 ref={heading} tabIndex={-1}>Готово</h1>
+        <p>{vacancy.title}{vacancy.company && ` · ${vacancy.company}`}</p>
+      </div>
+      <button type="button" className="job-reset" onClick={onReset}>Другая вакансия</button>
+    </div>
+    <div ref={tabs} className="job-tabs" role="tablist" aria-label="Результат"
+      onKeyDown={event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const next = resumeTab ? 'letter' : 'resume';
+        selectTab(next);
+        tabs.current?.querySelector<HTMLButtonElement>(`#job-tab-${next}`)?.focus();
+      }}>
+      <button type="button" id="job-tab-resume" role="tab" aria-selected={resumeTab}
+        aria-controls="job-panel-resume" tabIndex={resumeTab ? 0 : -1} onClick={() => selectTab('resume')}>
+        Адаптированное резюме
+      </button>
+      <button type="button" id="job-tab-letter" role="tab" aria-selected={!resumeTab}
+        aria-controls="job-panel-letter" tabIndex={!resumeTab ? 0 : -1} onClick={() => selectTab('letter')}>Письмо</button>
+    </div>
+    <div className="job-result-card">
+      <div id="job-panel-resume" role="tabpanel" aria-labelledby="job-tab-resume" hidden={!resumeTab} tabIndex={0}>
+        {result.matchedSkills.length > 0 && <div className="job-skills" aria-label="Совпавшие навыки">
+          {result.matchedSkills.slice(0, expanded ? undefined : limit).map(skill => <span key={skill}>{skill}</span>)}
+          {!expanded && result.matchedSkills.length > limit && <button type="button" onClick={() => setExpanded(true)}>
+            + показать ещё {result.matchedSkills.length - limit}
+          </button>}
+        </div>}
+        <p className="job-document">{result.text}</p>
+      </div>
+      <div id="job-panel-letter" role="tabpanel" aria-labelledby="job-tab-letter" hidden={resumeTab} tabIndex={0}>
+        <p className="job-document">{result.coverLetter}</p>
+      </div>
+      <div className="job-actions">
+        <button type="button" className="job-copy" onClick={() => void copy()}>
+          <JobIcon name="copy"/><span aria-live="polite">{copied === tab ? 'Скопировано' : resumeTab ? 'Скопировать резюме' : 'Скопировать письмо'}</span>
+        </button>
+        {resumeTab && <div className="job-exports" aria-busy={exporting}>
+          <button type="button" className="job-outline" disabled={exporting} onClick={() => void download('docx')}><JobIcon name="download"/>DOCX</button>
+          <button type="button" className="job-outline" disabled={exporting} onClick={() => void download('pdf')}>PDF</button>
+        </div>}
+        {destination && <a className="job-outline job-open-vacancy" href={destination} target="_blank" rel="noopener noreferrer">
+          {isHHVacancy(destination) ? 'Открыть hh.ru' : 'Открыть вакансию'}<JobIcon name="arrow"/>
+        </a>}
+      </div>
+      {feedback && <p className="job-action-feedback" role="status">{feedback}</p>}
+    </div>
+    <p className="job-result-note">Проверьте факты и цифры перед отправкой: JobMatch расставляет акценты, но не придумывает опыт.</p>
+  </>;
+}

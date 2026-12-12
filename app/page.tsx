@@ -1,191 +1,269 @@
 'use client';
-import Link from 'next/link';
 
 import {useEffect, useRef, useState} from 'react';
-import InstallPrompt from './install-prompt';
-import ResultText from './result-text';
-import LocalVersionReview from './local-version-review';
-import PrincipalRewritePanel from './principal-rewrite-panel';
-import SkillMatchReview from './skill-match-review';
-import {adaptResume} from '../mvp/adapt';
-import {applyLocalReviewedRewrite,localReviewCandidateIds} from '../mvp/local-reviewed-rewrite';
-import LocalResumePicker from './local-resume-picker';
-import {HHResumeSource,HHVacancySearch,HHResultHandoff} from './hh-guided-handoff';
-import {responseJson,VacancySchema} from '../mvp/responses';
+import {JobMatchFooter, JobMatchHeader} from './jobmatch-shell';
+import {JobIcon} from './jobmatch-icons';
+import {ResultPanel} from './jobmatch-result';
+import {httpsVacancyUrl, pastedVacancy, scheduleAdaptation, scheduleVacancy} from '../mvp/link-file-flow';
+import {parseResumeFile, RESUME_FILE_ACCEPT} from '../mvp/browser-resume-import';
+import {PROFILE_STORAGE_KEY, ProfileSchema, readProfiles, saveProfile, writeProfiles, type LocalProfile} from '../mvp/local-profiles';
+import type {Vacancy} from '../mvp/contracts';
+import type {adaptResume} from '../mvp/adapt';
 
-type Vacancy = {title: string; company: string; url: string; text: string; skills: string[]};
-type Result = {adaptationNote?: string; title: string; text: string; coverLetter: string; mode: 'automatic' | 'ai'; matchedSkills: string[]; missingSkills: string[]};
-type Stage = 'vacancy' | 'adapt';
-const HH_BLOCK_KEY='jobmatch.hh-vacancy-blocked';
-function isHHUrl(value:string){try{return /^(?:[a-z0-9-]+\.)?hh\.ru$/.test(new URL(value.trim()).hostname);}catch{return false;}}
+const LAST_PROFILE = 'jobmatch.last-resume.v1';
+type Adaptation = ReturnType<typeof adaptResume>;
+type ActiveVacancy = {key: string; data: Vacancy};
+const plurals = new Intl.PluralRules('ru');
 
-
-function Icon({name}: {name: 'file' | 'link' | 'spark' | 'list' | 'check'}) {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {name === 'file' && <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></>}
-    {name === 'link' && <><path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M16 8l1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(0 1) scale(.95)"/></>}
-    {name === 'spark' && <><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5zM20 2v4M18 4h4"/></>}
-    {name === 'list' && <><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></>}
-    {name === 'check' && <path d="m5 12 4 4L19 6"/>}
-  </svg>;
+function saveLastProfile(profile: LocalProfile) {
+  localStorage.setItem(LAST_PROFILE, JSON.stringify(profile));
 }
 
 export default function Home() {
-  const [resume, setResume] = useState<{text: string; filename: string} | null>(null);
   const [url, setUrl] = useState('');
-  const [vacancy, setVacancy] = useState<Vacancy | null>(null);
-  const [result, setResult] = useState<Result | null>(null);
-  const [busy, setBusy] = useState<Partial<Record<Stage, boolean>>>({});
-  const [errors, setErrors] = useState<Partial<Record<Stage, string>>>({});
-  const [hhBlocked,setHHBlocked]=useState(false);
-  const hhBlockedRef=useRef(false);
-  const latestReview=useRef(0);
-  const [reviewContext,setReviewContext]=useState(0);
-  const controllers = useRef<Partial<Record<Stage, AbortController>>>({});
+  const [vacancy, setVacancy] = useState<ActiveVacancy | null>(null);
+  const [vacancyStatus, setVacancyStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [showText, setShowText] = useState(false);
+  const [vacancyText, setVacancyText] = useState('');
+  const [profiles, setProfiles] = useState<LocalProfile[]>([]);
+  const [resume, setResume] = useState<LocalProfile | null>(null);
+  const [resumeStatus, setResumeStatus] = useState('');
+  const [resumeError, setResumeError] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const [result, setResult] = useState<Adaptation | null>(null);
+  const [adaptError, setAdaptError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const vacancyInput = useRef<HTMLInputElement>(null);
+  const activeFile = useRef<AbortController | null>(null);
+  const cancelVacancy = useRef<(() => void) | null>(null);
+  const activePair = useRef('');
+  const cancelAdaptation = useRef<(() => void) | null>(null);
+  const canonicalUrl = httpsVacancyUrl(url);
 
   useEffect(() => {
-    try{if(sessionStorage.getItem(HH_BLOCK_KEY)==='true'){hhBlockedRef.current=true;setHHBlocked(true);}}catch{}
-    const active = controllers.current;
-    return () => {
-      Object.values(active).forEach(controller => controller?.abort());
-    };
+    try {
+      const stored = readProfiles(localStorage.getItem(PROFILE_STORAGE_KEY));
+      setProfiles(stored);
+      const last = ProfileSchema.safeParse(JSON.parse(localStorage.getItem(LAST_PROFILE) ?? 'null'));
+      if (last.success) setResume(stored.find(item => item.id === last.data.id) ?? last.data);
+    } catch {
+      setResumeError('Не удалось прочитать сохранённые профили.');
+    }
+    return () => activeFile.current?.abort();
   }, []);
 
-  function cancel(stage: Stage) {
-    controllers.current[stage]?.abort();
-    delete controllers.current[stage];
-    setBusy(previous => ({...previous, [stage]: false}));
-    setErrors(previous => ({...previous, [stage]: undefined}));
-  }
+  useEffect(() => {
+    if (!canonicalUrl) return;
+    const cancel = scheduleVacancy(canonicalUrl, {
+      loading: () => setVacancyStatus('loading'),
+      loaded: data => {
+        setVacancy({key: canonicalUrl, data});
+        setVacancyStatus('idle');
+      },
+      failed: () => setVacancyStatus('error'),
+    });
+    cancelVacancy.current = cancel;
+    return cancel;
+  }, [canonicalUrl]);
 
-  function invalidateResult() {
-    cancel('adapt');
-    setReviewContext(++latestReview.current);
+  useEffect(() => {
+    if (!resume || !vacancy || resumeStatus) return;
+    const key = JSON.stringify([resume.id, vacancy.key, retry]);
+    if (activePair.current === key) return;
+    activePair.current = key;
+    const cancel = scheduleAdaptation(resume.text, vacancy.data, {
+      ready: setResult, failed: () => setAdaptError(true),
+    });
+    cancelAdaptation.current = cancel;
+    return () => {
+      cancel();
+      if (activePair.current === key) activePair.current = '';
+    };
+  }, [resume, vacancy, retry, resumeStatus]);
+
+  function clearResult() {
+    cancelAdaptation.current?.();
     setResult(null);
+    setAdaptError(false);
   }
 
-  async function run(stage: Stage, work: (signal: AbortSignal) => Promise<void>) {
-    if (controllers.current[stage]) return;
-    const controller = new AbortController();
-    controllers.current[stage] = controller;
-    setBusy(previous => ({...previous, [stage]: true}));
-    setErrors(previous => ({...previous, [stage]: undefined}));
-    const timer = window.setTimeout(() => {
-      if (controllers.current[stage] === controller && !controller.signal.aborted) {
-        setErrors(previous => ({...previous, [stage]: 'Сервер не ответил вовремя. Повторите действие.'}));
-        controller.abort();
-      }
-    }, 40_000);
-    try {
-      await work(controller.signal);
-    } catch (error) {
-      if (!controller.signal.aborted) setErrors(previous => ({...previous, [stage]: error instanceof Error ? error.message : 'Нет связи с сервером. Попробуйте ещё раз.'}));
-    } finally {
-      window.clearTimeout(timer);
-      if (controllers.current[stage] === controller) {
-        delete controllers.current[stage];
-        setBusy(previous => ({...previous, [stage]: false}));
-      }
-    }
-  }
-
-  async function loadVacancy() {
-    if (controllers.current.vacancy) return;
-    let parsed: URL;
-    try {
-      parsed = new URL(url.trim());
-      if (parsed.protocol !== 'https:') throw new Error();
-    } catch {
-      setErrors(previous => ({...previous, vacancy: 'Введите полную ссылку на вакансию, начиная с https://.'}));
-      return;
-    }
-    if(isHHUrl(parsed.href)&&hhBlockedRef.current)return;
-    invalidateResult();
+  function updateUrl(value: string) {
+    setUrl(value);
+    if (httpsVacancyUrl(value) === canonicalUrl) return;
+    cancelVacancy.current?.();
     setVacancy(null);
-    await run('vacancy', async signal => {
-      const response = await fetch('/api/mvp/vacancy', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url: parsed.href}), signal});
-      if(signal.aborted)return;
-      if(response.status===403&&isHHUrl(parsed.href)){
-        hhBlockedRef.current=true;setHHBlocked(true);
-        try{sessionStorage.setItem(HH_BLOCK_KEY,'true');}catch{}
+    setVacancyStatus('idle');
+    clearResult();
+  }
+
+  function applyText() {
+    const text = vacancyText.trim();
+    if (text.length < 20) return;
+    cancelVacancy.current?.();
+    setVacancyStatus('idle');
+    clearResult();
+    const data = pastedVacancy(text);
+    setVacancy({key: 'text:' + text, data: {...data, url: canonicalUrl}});
+    setShowText(false);
+  }
+
+  function anotherVacancy() {
+    cancelVacancy.current?.();
+    clearResult();
+    setUrl('');
+    setVacancy(null);
+    setVacancyStatus('idle');
+    setVacancyText('');
+    setShowText(false);
+    requestAnimationFrame(() => vacancyInput.current?.focus());
+  }
+
+  function chooseProfile(profile: LocalProfile) {
+    activeFile.current?.abort();
+    activeFile.current = null;
+    setResumeStatus('');
+    setResumeError('');
+    if (resume?.id !== profile.id || adaptError) {
+      clearResult();
+      setResume(profile);
+      if (adaptError && resume?.id === profile.id) setRetry(attempt => attempt + 1);
+    }
+    try {
+      saveLastProfile(profile);
+    } catch {
+      setResumeError('Не удалось запомнить профиль в браузере.');
+    }
+  }
+
+  async function importFile(file: File) {
+    activeFile.current?.abort();
+    const controller = new AbortController();
+    activeFile.current = controller;
+    setResumeStatus('Читаем резюме…');
+    setResumeError('');
+    clearResult();
+    try {
+      const {text, filename} = await parseResumeFile(file, controller.signal, () => {
+        if (!controller.signal.aborted) setResumeStatus('Распознаём скан…');
+      });
+      if (controller.signal.aborted) return;
+      const profile = {id: crypto.randomUUID(), name: filename.trim().slice(0, 100), sourceFilename: filename, text};
+      setResume(profile);
+      try {
+        saveLastProfile(profile);
+        const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+        const stored = readProfiles(raw);
+        if (stored.length < 5) {
+          const updated = saveProfile(stored, profile);
+          writeProfiles(localStorage, raw, updated);
+          setProfiles(updated);
+        }
+      } catch {
+        setResumeError('Резюме прочитано. Не удалось сохранить его в профилях.');
       }
-      const data=await responseJson(response,VacancySchema);
-      if (!signal.aborted) setVacancy(data);
-    });
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setResume(null);
+        setResumeError(error instanceof Error ? error.message : 'Не удалось прочитать файл.');
+      }
+    } finally {
+      if (activeFile.current === controller) {
+        activeFile.current = null;
+        setResumeStatus('');
+      }
+    }
   }
 
-  async function adapt() {
-    if (!resume || !vacancy || controllers.current.adapt) return;
-    invalidateResult();
-    await run('adapt', async signal => {
-      const data = adaptResume(resume.text,vacancy);
-      if (!signal.aborted) setResult(data);
-    });
-  }
+  useEffect(() => {
+    function paste(event: ClipboardEvent) {
+      const file = event.clipboardData?.files[0];
+      if (!file || result) return;
+      event.preventDefault();
+      void importFile(file.type === 'image/png' && !/\.png$/i.test(file.name)
+        ? new File([file], 'Резюме.png', {type: file.type}) : file);
+    }
+    window.addEventListener('paste', paste);
+    return () => window.removeEventListener('paste', paste);
+  });
 
-  const error = (stage: Stage) => errors[stage] ? <p className="error" role="alert">{errors[stage]}</p> : null;
+  const count = vacancy?.data.skills.length ?? 0;
+  const skillWord = {one: 'навык', few: 'навыка', many: 'навыков', other: 'навыков'}[plurals.select(count) as 'one' | 'few' | 'many' | 'other'];
+  const adapting = !!(resume && vacancy && !resumeStatus && !adaptError && !result);
 
-  return <div className="mvp-shell">
-    <header className="topbar">
-      <div className="brand" aria-label="JobMatch"><span className="brand-mark"><Icon name="spark"/></span>Job<span>Match</span></div>
-      <span className="header-note"><span className="status-dot"/>Без аккаунта JobMatch</span>
-    </header>
-    <main id="main-content">
-      <InstallPrompt/>
-      <section className="intro" aria-labelledby="page-title">
-        <div className="eyebrow">ВАШ СЛЕДУЮЩИЙ КАРЬЕРНЫЙ ШАГ</div>
-        <h1 id="page-title">Ваш опыт.<br/><span>Нужные акценты.</span></h1>
-        <p>Резюме под конкретную вакансию.<br className="mobile-break"/> Выберите файл резюме и добавьте ссылку на вакансию. Профиль можно сохранить в этом браузере.</p>
-      </section>
-      <p className="ai-status" role="status">Обычная адаптация выполняется в браузере и не отправляет текст резюме на сервер или внешнему ИИ. Это расстановка акцентов и письмо по исходным фактам, не свободное ИИ-переписывание.</p>
-      <p className="ai-status"><Link href="/rewrite-demo" target="_blank" rel="noopener noreferrer">Демонстрация проверки ИИ-черновика на вымышленных данных</Link></p>
-      <div className="workflow">
-        <div className="source-grid">
-          <section className="source-card" aria-labelledby="resume-heading">
-            <div className="section-heading"><span className="step">01</span><h2 id="resume-heading">Ваш профиль резюме</h2><Icon name="list"/></div>
-            <HHResumeSource/>
-            <LocalResumePicker onSelect={value=>{invalidateResult();setResume(value);}}/>
-          </section>
-          <section className="source-card" aria-labelledby="vacancy-heading" aria-busy={!!busy.vacancy}>
-            <div className="section-heading"><span className="step">02</span><h2 id="vacancy-heading">Ваша вакансия</h2><Icon name="link"/></div>
-            <div className="vacancy-form">
-              <label htmlFor="vacancy-url">Ссылка на вакансию</label>
-              <input id="vacancy-url" type="url" inputMode="url" autoComplete="off" placeholder="https://company.ru/careers/vacancy" value={url} onChange={event => {cancel('vacancy'); setUrl(event.target.value); setVacancy(null); invalidateResult();}} onKeyDown={event => {if (event.key === 'Enter' && url.trim()) {event.preventDefault(); void loadVacancy();}}} aria-describedby="vacancy-hint"/>
-              <p id="vacancy-hint">Вставьте ссылку со страницы вакансии. Вход в аккаунт для загрузки описания не нужен.</p>
-              <HHVacancySearch/>
-              <button className="button secondary" disabled={!url.trim() || !!busy.vacancy || (hhBlocked&&isHHUrl(url))} onClick={() => void loadVacancy()}><Icon name="link"/>{busy.vacancy ? 'Загружаем…' : 'Загрузить вакансию'}</button>
-              {hhBlocked&&<div role="status"><p>hh.ru отказал в доступе. Повторный импорт hh.ru остановлен, другие публичные сайты доступны. Сначала проверьте разрешения API. Разрешение новой попытки само по себе не отправляет запрос.</p><button className="button secondary" disabled={!!busy.vacancy} onClick={()=>{hhBlockedRef.current=false;setHHBlocked(false);try{sessionStorage.removeItem(HH_BLOCK_KEY);}catch{}setErrors(previous=>({...previous,vacancy:undefined}));}}>Разрешить повтор после проверки доступа</button></div>}
-              {vacancy && <div className="vacancy-loaded" role="status"><Icon name="check"/><div><strong>{vacancy.title}</strong>{vacancy.company && <span>{vacancy.company}</span>}</div></div>}
-            </div>
-            {error('vacancy')}
-          </section>
-        </div>
-        <section className="adapt-row" aria-labelledby="adapt-heading" aria-busy={!!busy.adapt}>
-          <div className="adapt-description"><span className="step">03</span><div><h2 id="adapt-heading">Теперь соединим главное</h2><p>Название, навыки и сопроводительное письмо под вакансию.</p></div></div>
-          <button className="button primary" disabled={!resume || !vacancy || !!busy.vacancy || !!busy.adapt} onClick={() => void adapt()}><Icon name="spark"/>{busy.adapt ? 'Адаптируем резюме…' : 'Адаптировать резюме'}<span aria-hidden="true">↗</span></button>
+  return <div className="job-shell">
+    <JobMatchHeader compact={!!result}/>
+    <main id="main-content" className={result ? 'job-main job-main-result' : 'job-main'}>
+      {result && vacancy ? <ResultPanel result={result} vacancy={vacancy.data} onReset={anotherVacancy}/> : <>
+        <section className="job-intro">
+          <div className="job-eyebrow">Адаптация под вакансию</div>
+          <h1>Резюме под вакансию — <span>за два клика</span></h1>
+          <p>Вставьте ссылку на вакансию hh.ru и загрузите резюме. Дальше всё произойдёт само.</p>
         </section>
-        {error('adapt')}
-      </div>
-      <section className={`result-section ${result ? 'has-result' : ''}`} aria-labelledby="result-heading">
-        <div className="result-header">
-          <div className="result-title"><span className="step">04</span><div><h2 id="result-heading">Резюме для отклика</h2><p>{result ? (result.mode === 'ai' ? 'Локальная адаптация с проверенными вами формулировками' : 'Автоматическая адаптация') : 'Появится здесь после адаптации'}</p></div></div>
-        </div>
-        {result ? <div className="result-grid">
-          <article className="resume-preview"><SkillMatchReview matchedSkills={result.matchedSkills} missingSkills={result.missingSkills}/><div className="document-label">АДАПТИРОВАННОЕ РЕЗЮМЕ</div><h3>{result.title}</h3><ResultText key={result.text} id="resume-result" label="Текст адаптированного резюме" text={result.text} rows={18}/>{result.adaptationNote && <p>{result.adaptationNote}</p>}</article>
-          <div className="cover-letter"><div className="document-label">ФИНАЛЬНЫЙ ШТРИХ</div><h3>Сопроводительное письмо</h3><p>Скопируйте письмо и проверьте его перед ручным откликом.</p><ResultText key={result.coverLetter} id="cover-letter" label="Текст сопроводительного письма" text={result.coverLetter}/></div>
-        </div> : <div className="result-placeholder"><span className="preview-sheet" aria-hidden="true"><i/><i/><i/><i/></span><p>Одно резюме. Одна вакансия.<br/><strong>Всё нужное для вашего отклика.</strong></p></div>}
-        {result&&vacancy&&<HHResultHandoff vacancyUrl={vacancy.url}/>}
-      </section>
-      {resume&&<PrincipalRewritePanel context={reviewContext} resume={resume.text} enabled={process.env.NEXT_PUBLIC_JOBMATCH_FULL_REWRITE_PILOT==='true'} review={vacancy&&result?{
-         choices:output=>localReviewCandidateIds(resume.text,vacancy,result,output),
-         save:(output,ids)=>{
-          if(latestReview.current!==reviewContext)throw Error('STALE_LOCAL_REVIEW');
-          const applied=applyLocalReviewedRewrite(resume.text,vacancy,result,output,ids);
-          setResult({...result,...applied,mode:'ai'});
-         },
-      }:undefined}/>}
-      <LocalVersionReview draft={result&&resume?{name:resume.filename,source:resume.text,title:result.title,text:result.text,coverLetter:result.coverLetter}:null}/>
+
+        <section className={`job-card ${vacancyStatus === 'loading' ? 'job-loading' : ''}`} aria-labelledby="job-vacancy">
+          <h2 id="job-vacancy"><b aria-hidden="true">1</b>Вакансия</h2>
+          <div className="job-url">
+            <JobIcon name="link"/>
+            <input ref={vacancyInput} aria-label="Ссылка на вакансию" type="url" inputMode="url" autoComplete="off"
+              aria-describedby="job-vacancy-status" placeholder="https://hh.ru/vacancy/12345678"
+              value={url} onChange={event => updateUrl(event.target.value)}/>
+          </div>
+          <div className="job-hint" id="job-vacancy-status" role="status" aria-live="polite">
+            {vacancyStatus === 'error' ? 'Не удалось прочитать страницу вакансии.'
+              : vacancyStatus === 'loading' ? 'Загружаем вакансию…'
+                : vacancy ? <div className="job-vacancy-loaded">
+                  <b aria-hidden="true">{Array.from(vacancy.data.company || vacancy.data.title)[0]?.toLocaleUpperCase('ru')}</b>
+                  <span><strong>{vacancy.data.title}</strong>{vacancy.data.company && <> · {vacancy.data.company}</>}
+                    <small>Загружено{count > 0 && ` · ${count} ${skillWord}`}</small></span>
+                </div> : 'Ссылка загрузится автоматически.'}
+          </div>
+          <div className="job-fallback">
+            {vacancyStatus !== 'error' && 'Нет ссылки? '}
+            <button type="button" className="job-text-button" aria-expanded={showText} aria-controls="job-vacancy-text"
+              onClick={() => setShowText(value => !value)}>Вставить текст</button>
+          </div>
+          <div id="job-vacancy-text" className="job-text-editor" hidden={!showText}>
+            <textarea aria-label="Текст вакансии" maxLength={30000} value={vacancyText}
+              onChange={event => setVacancyText(event.target.value)}/>
+            <button type="button" className="job-outline" disabled={vacancyText.trim().length < 20} onClick={applyText}>Применить текст</button>
+          </div>
+        </section>
+
+        <section className="job-card" aria-labelledby="job-resume">
+          <h2 id="job-resume"><b aria-hidden="true">2</b>Резюме</h2>
+          <input type="file" ref={input} hidden accept={RESUME_FILE_ACCEPT} onChange={event => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) void importFile(file);
+          }}/>
+          <button type="button" className={`job-drop ${dragging ? 'job-dragging' : ''}`} onClick={() => input.current?.click()}
+            onDragOver={event => {event.preventDefault(); setDragging(true);}} onDragLeave={() => setDragging(false)}
+            onDrop={event => {
+              event.preventDefault();
+              setDragging(false);
+              const file = event.dataTransfer.files[0];
+              if (file) void importFile(file);
+            }}>
+            <span className="job-upload-icon"><JobIcon name={resume && !resumeStatus ? 'check' : 'upload'}/></span>
+            <strong aria-live="polite">{resumeStatus || (resume ? resume.sourceFilename || resume.name : 'Перетащите резюме')}</strong>
+            <span>{resume && !resumeStatus ? 'Резюме загружено · выберите другой файл' : 'Word, PDF, PNG или TXT · до 10 МБ'}</span>
+          </button>
+          {profiles.length > 0 && <div className="job-profiles" aria-label="Сохранённые резюме">{profiles.map(profile =>
+            <button type="button" key={profile.id} aria-pressed={profile.id === resume?.id}
+              onClick={() => chooseProfile(profile)}>{profile.sourceFilename || profile.name}</button>)}</div>}
+          <p className="job-hint">Резюме с hh.ru{' '}
+            <a href="https://hh.ru/applicant/resumes" target="_blank" rel="noopener noreferrer">скачать файлом</a>{' '}
+            — и перетащить сюда. Файл обрабатывается в браузере.</p>
+          {resume && <p className="job-hint" role="status">Последнее выбранное резюме запоминается в этом браузере.</p>}
+          {resumeError && <p className="job-error" role="alert">{resumeError}</p>}
+        </section>
+        {adapting && <div className="job-card job-skeleton" role="status">Собираем…<i/><i/></div>}
+        {adaptError && <div className="job-error" role="alert">Не удалось адаптировать резюме.{' '}
+          <button type="button" className="job-text-button" onClick={() => {setAdaptError(false); setRetry(value => value + 1);}}>Повторить</button>
+        </div>}
+      </>}
     </main>
-    <footer><span>JobMatch <span className="footer-dot">·</span> Меньше рутины. Больше возможностей.</span><span>Профили сохраняются только в этом браузере по вашей команде. Отдельные версии сохраняются только по вашей команде; без сохранения результат остаётся во вкладке.</span></footer>
+    <JobMatchFooter/>
   </div>;
 }
