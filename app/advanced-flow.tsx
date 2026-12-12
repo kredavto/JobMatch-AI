@@ -7,6 +7,7 @@ import ResultText from './result-text';
 import LocalVersionReview from './local-version-review';
 import PrincipalRewritePanel from './principal-rewrite-panel';
 import SkillMatchReview from './skill-match-review';
+import {adaptResume} from '../mvp/adapt';
 import {editResume} from '../mvp/resume-editor';
 import {applyLocalReviewedRewrite,localReviewCandidateIds} from '../mvp/local-reviewed-rewrite';
 import LocalResumePicker from './local-resume-picker';
@@ -118,7 +119,10 @@ export default function Home() {
     if (!resume || !vacancy || controllers.current.adapt) return;
     invalidateResult();
     await run('adapt', async signal => {
-      const data = await editResume(resume.text,vacancy,signal);
+      // The opt-in reviewer maps edits to exact, unique source bullets.
+      const data = process.env.NEXT_PUBLIC_JOBMATCH_FULL_REWRITE_PILOT === 'true'
+        ? adaptResume(resume.text, vacancy)
+        : await editResume(resume.text, vacancy, signal);
       if (!signal.aborted) setResult(data);
     });
   }
