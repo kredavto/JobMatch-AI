@@ -8,8 +8,8 @@ export function JobMatchHeader({compact = false}: {compact?: boolean}) {
     <a className="agency-badge" href={agency} target="_blank" rel="noopener noreferrer"
       aria-label="Агентство Цифровых Решений — acr-digital.ru">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/ar-mono.webp" width="186" height="96" alt=""/>
-      {!compact && <span className="agency-caption" aria-hidden="true">Агентство <small>Цифровых решений</small></span>}
+      <img src={compact ? '/brand/ar-mono.webp' : '/brand/ar-lockup.webp'}
+        width={compact ? 240 : 320} height={compact ? 125 : 210} alt=""/>
     </a>
   </header>;
 }
