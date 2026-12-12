@@ -7,7 +7,7 @@ import ResultText from './result-text';
 import LocalVersionReview from './local-version-review';
 import PrincipalRewritePanel from './principal-rewrite-panel';
 import SkillMatchReview from './skill-match-review';
-import {adaptResume} from '../mvp/adapt';
+import {editResume} from '../mvp/resume-editor';
 import {applyLocalReviewedRewrite,localReviewCandidateIds} from '../mvp/local-reviewed-rewrite';
 import LocalResumePicker from './local-resume-picker';
 import {HHResumeSource,HHVacancySearch,HHResultHandoff} from './hh-guided-handoff';
@@ -118,7 +118,7 @@ export default function Home() {
     if (!resume || !vacancy || controllers.current.adapt) return;
     invalidateResult();
     await run('adapt', async signal => {
-      const data = adaptResume(resume.text,vacancy);
+      const data = await editResume(resume.text,vacancy,signal);
       if (!signal.aborted) setResult(data);
     });
   }

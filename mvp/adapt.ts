@@ -1,7 +1,8 @@
+import {openingVerbs} from './resume-prose';
 import {eligibleEvidence} from './eligible-evidence';
 import {prioritizeEvidence,evidenceNote} from './evidence';
 import type {Vacancy} from './contracts';
-import {vacancyRelevance} from './vacancy-relevance';
+import {requirements,vacancyRelevance} from './vacancy-relevance';
 import {coverLetterSkills} from './letter-skills';
 const normalize=(text:string)=>text.normalize('NFKC').toLowerCase().replaceAll('ё','е').replace(/\s+/g,' ').trim();
 const catalog=['Excel','SQL','Python','JavaScript','TypeScript','React','Node.js','Java','C++','C#','Figma','Photoshop','Power BI','Tableau','SAP','1С','Битрикс24','amoCRM','CRM','B2B','B2C','SEO','SMM','Google Analytics','Яндекс Метрика','Git','Docker','Kubernetes','PostgreSQL','Agile','Scrum','Kanban','Jira'];
@@ -40,7 +41,7 @@ export function cleanQuote(line:string){
 /** A keyword inventory is not a hook: "Навыки: React, TypeScript, …" tells an
  * employer nothing they cannot see in the resume. */
 const inventory=/^(?:навыки|ключевые навыки|skills|стек|технологии|инструменты)\s*:/iu;
-const figure=/\d|₽|\bмлн\b|\bтыс\b/iu;
+const figure=/(?:^|\s)\d|₽|\bмлн\b|\bтыс\b/iu;
 const impact=/сократ|ускор|увелич|сниз|вырос|внедр|запуст|эконом|обуч|поднял|перевёл|перевел|собрал|автоматиз|оптимиз|заменил|повысил|наставн|ментор|обучил|вырастил|руководил|лидировал|подготов|достиг|привл[её]к|привлек|создал/iu;
 /** A dated employer header is a placeholder, not a claim: "2021 — 2024, Яндекс". */
 const header=/^\s*(?:\d{4}\b|[а-я]{3,8}\.?\s*\d{4}\b)/iu;
@@ -53,16 +54,18 @@ function experienceParagraph(line:string){
 /** Rank complete source passages and keep team attribution and qualifiers intact. */
 export function rankResumeFacts(evidence:readonly string[],matchedSkills:readonly string[],vacancy:Vacancy){
  const relevance=vacancyRelevance(vacancy);
- return evidence.map(raw=>cleanQuote(raw))
+ return evidence.flatMap(raw=>cleanQuote(raw).split(openingVerbs))
   .filter(line=>line.length>=12&&line.length<=500&&!inventory.test(line)&&!header.test(line))
   .map(line=>{
    const hits=matchedSkills.filter(skill=>contains(line,skill)).length;
-   const fit=hits*4+relevance(line);
+   const fit=Math.max(hits*3,relevance(line));
+   const action=/^в[её]л[аи]?\s|(?:^|\s)[а-яё]{3,}(?:л[аи]?|ю|ем|ит|ет|ут|ют)(?=\s|[,.])/iu.test(line);
+   if (!action && !impact.test(line) && !figure.test(line)) return {line,fit:0,impact:false,measured:false};
    return {line,fit,impact:impact.test(line),measured:figure.test(line)};
   })
   .filter(candidate=>candidate.fit>0)
-  .sort((a,b)=>Number(b.impact&&b.measured)-Number(a.impact&&a.measured)
-   ||b.fit-a.fit||Number(b.impact)-Number(a.impact));
+  .sort((a,b)=>(b.fit + (b.impact && b.measured ? 6 : 0)) - (a.fit + (a.impact && a.measured ? 6 : 0))
+   ||Number(b.impact)-Number(a.impact));
 }
 
 function buildLocalCoverLetter(title:string,lead:string|undefined,vacancySkills:readonly string[]){
@@ -82,7 +85,7 @@ function buildLocalCoverLetter(title:string,lead:string|undefined,vacancySkills:
 
 export function adaptResume(resume:string,vacancy:Vacancy){
  const lines=[...eligibleEvidence(resume)];
- const candidates=[...new Map([...vacancy.skills,...catalog.filter(skill=>contains(vacancy.text,skill))].map(skill=>[normalize(skill),skill.trim()])).values()];
+ const candidates=[...new Map([...vacancy.skills,...catalog.filter(skill=>contains(requirements(vacancy.text),skill))].map(skill=>[normalize(skill),skill.trim()])).values()];
  const matchedSkills=candidates.filter(skill=>lines.some(line=>contains(line,skill)));
  const missingSkills=candidates.filter(skill=>!matchedSkills.includes(skill));
  const relevant=lines.map(line=>line.trim()).filter(line=>line.length>=12&&line.length<=500&&matchedSkills.some(skill=>contains(line,skill)));
