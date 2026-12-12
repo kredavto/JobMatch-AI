@@ -6,10 +6,10 @@ describe('local fact-grounded cover letter',()=>{
   const lead='Команда подготовила 17 отчётов в SQL и Excel за 3 недели.';
   const resume=['Делал выгрузки в SQL.',lead,'Не настраивал Kubernetes в production.'].join('\n');
   const result=adaptResume(resume,vacancy);
-  expect(result.coverLetter.split('\n')[2]).toBe(`«${lead}»`);
+  expect(result.coverLetter.split('\n\n')[2]).toBe(`Из моего опыта: «${lead.slice(0,-1)}».`);
   expect(result.coverLetter).toContain('Откликаюсь на вакансию «Аналитик данных»');
-  expect(result.coverLetter).toContain('«Делал выгрузки в SQL.»');
-  expect(result.coverLetter.split(lead)).toHaveLength(2);
+  expect(result.coverLetter).toContain('Навыки, соответствующие требованиям вакансии: SQL, Excel.');
+  expect(result.coverLetter.split(lead.slice(0,-1))).toHaveLength(2);
   expect(result.coverLetter).not.toMatch(/Kubernetes|подготовил 17|Вымышленная компания/);
   expect(result.text).toContain('Не настраивал Kubernetes в production.');
   expect(result.missingSkills).toContain('Kubernetes');
@@ -18,13 +18,13 @@ describe('local fact-grounded cover letter',()=>{
   const lead='Команда в учебном проекте подготовила 17 отчётов SQL за 3 недели. '+('Подробности проекта приведены в резюме. '.repeat(5).trim());
   expect(lead.length).toBeGreaterThan(240);
   const result=adaptResume(lead,vacancy);
-  expect(result.coverLetter).toContain(`«${lead}»`);
+  expect(result.coverLetter).toContain(`«${lead.slice(0,-1)}».`);
  });
  it('writes an honest question when no evidence supports a vacancy skill',()=>{
   const resume='Изучаю SQL.\nС Excel не работал.\nЕсть опыт составления смет.';
   const result=adaptResume(resume,vacancy);
   expect(result.matchedSkills).toEqual([]);
-  expect(result.coverLetter).toContain('Какой результат'.toLowerCase());
+  expect(result.coverLetter.split('\n\n')).toHaveLength(3);
   expect(result.coverLetter).not.toMatch(/SQL|Excel|Kubernetes|Вымышленная компания|уверен|мечтаю|идеально/);
  });
  it('does not leak unrelated resume passages when vacancy has no skill context or make requests',()=>{

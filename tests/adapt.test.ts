@@ -40,69 +40,31 @@ describe('the adapted heading is the vacancy name itself',()=>{
  });
 });
 
-describe('the letter opens with a result, not a self-introduction',()=>{
- const letter=adaptResume(resume,vacancy).coverLetter;
- it('starts with a greeting and a quoted measurable achievement',()=>{
-  expect(letter.split('\n')[0]).toBe('Здравствуйте!');
-  expect(letter.split('\n')[2]).toMatch(/^«.+»$/u);
-  expect(letter.split('\n')[2]).toContain('40%');
+describe('cover letter structure',()=>{
+ const paragraphs=adaptResume(resume,{...vacancy,title:'Директор по работе с ВИП-клиентами'}).coverLetter.split('\n\n');
+ it('introduces the exact vacancy, then gives the strongest result and matching skills',()=>{
+  expect(paragraphs).toEqual([
+   'Здравствуйте!',
+   'Откликаюсь на вакансию «Директор по работе с ВИП-клиентами».',
+   'Из моего опыта: «Собрал дизайн-систему, ускорил сборку на 40%».',
+   'Навыки, соответствующие требованиям вакансии: React, TypeScript, Next.js, Redux, Jest.',
+   'Предлагаю обсудить мой опыт и задачи позиции на собеседовании. Спасибо за внимание!',
+  ]);
  });
- it('never opens with the keyword inventory',()=>{
-  expect(letter).not.toContain('«Навыки');
-  const hook=letter.split('\n')[2];
-  expect(hook).not.toMatch(/React|TypeScript|Redux|Jest/u);
+ it('drops list markers and preserves the candidate’s grammatical forms',()=>{
+  const result=adaptResume('- Собрала дизайн-систему, ускорила сборку на 40%.',vacancy);
+  expect(result.coverLetter).toContain('«Собрала дизайн-систему, ускорила сборку на 40%».');
+  expect(cleanQuote('- Собрала дизайн-систему.')).toBe('Собрала дизайн-систему.');
  });
- it('drops the list marker before quoting',()=>{
-  const bullet=adaptResume(resume.replace('Собрал дизайн-систему','- Собрал дизайн-систему'),vacancy).coverLetter;
-  expect(bullet).not.toContain('«- ');
-  expect(cleanQuote('- Собрал дизайн-систему.')).toBe('Собрал дизайн-систему.');
+ it('considers achievements beyond the first five lines that match a listed skill',()=>{
+  const source=Array.from({length:6},(_,i)=>`Разрабатывал интерфейсы на React для проекта №${i+1}.`);
+  source.push('Привлёк 20 новых клиентов и увеличил объём продаж на 30%.');
+  expect(adaptResume(source.join('\n'),vacancy).coverLetter.split('\n\n')[2]).toContain('30%');
  });
-});
-
-describe('the supporting facts reinforce the hook',()=>{
- const letter=adaptResume(resume,vacancy).coverLetter;
- it('quotes each fact once and never repeats the hook',()=>{
-  expect(letter.split('40%')).toHaveLength(2);
-  expect(letter.split('дизайн-систему')).toHaveLength(2);
- });
- it('prefers an achievement over a plain duty in the follow-up list',()=>{
-  const list=letter.split('Ещё из моего опыта:\n')[1].split('\n\n')[0].split('\n');
-  expect(list[0]).toContain('Наставник');
-  expect(list.length).toBeLessThanOrEqual(2);
- });
- it('names the vacancy, the overlapping skills and one concrete next step',()=>{
-  expect(letter).toContain(`на вакансию «${vacancy.title}»`);
-  expect(letter).toContain('Совпадает с требованиями вакансии: React, TypeScript, Next.js, Redux, Jest.');
-  expect(letter).toContain('Предлагаю сделать созвон на 20 минут:');
-  expect(letter).not.toContain('Давайте');
-  expect(letter).toContain('20 минут');
-  expect(letter.trim().endsWith('?')).toBe(true);
- });
- it('never claims a skill the resume does not show and never flatters the company',()=>{
-  expect(letter).not.toContain('Docker');
-  expect(letter).not.toContain('Сбер');
-  expect(letter).not.toMatch(/уверен|мечтаю|идеальн|быстро обучаюсь|команда профессионалов/u);
- });
- it('does not narrate its own strategy to the recruiter',()=>{
-  expect(letter).not.toContain('десятки');
-  expect(letter).not.toContain('общих слов о мотивации');
-  expect(letter.split('\n\n')[2]).toBe(`Откликаюсь на вакансию «${vacancy.title}».`);
- });
- it('stays readable: under 900 characters and six blocks',()=>{
-  expect(letter.length).toBeLessThan(900);
-  expect(letter.split('\n\n').filter(Boolean).length).toBeLessThanOrEqual(6);
- });
-});
-
-describe('honest fallback when nothing in the resume matches',()=>{
- it('asks one precise question instead of padding',()=>{
-  const busywork=adaptResume('Изучаю SQL.\nЕсть опыт составления смет.\nТелефон: +7 900 000 00 00.',{...vacancy,title:'Аналитик данных',text:'Требуется Docker.',skills:['Docker']}).coverLetter;
-  expect(busywork).toContain('на вакансию «Аналитик данных»');
-  expect(busywork).not.toMatch(/Docker|уверен|мечтаю|идеальн/u);
-  expect(busywork.trim().endsWith('?')).toBe(true);
- });
- it('keeps a measurable result when skills do not overlap',()=>{
-  const adjacent=adaptResume('Выстроил процесс онбординга, сократил время выхода на 30%.',{...vacancy,skills:['Docker'],text:'Docker'}).coverLetter;
-  expect(adjacent).toContain('30%');
+ it('omits unsupported skills and keeps an unrelated measurable result verbatim',()=>{
+  const letter=adaptResume('Выстроил процесс онбординга, сократил время выхода на 30%.\nИзучаю Docker.',
+   {...vacancy,title:'Аналитик данных',text:'Требуется Docker.',skills:['Docker']}).coverLetter;
+  expect(letter).toContain('30%');
+  expect(letter).not.toMatch(/Docker|Навыки, соответствующие/);
  });
 });

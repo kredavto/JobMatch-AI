@@ -34,6 +34,12 @@ test('adapts automatically, preserves profile on reset, and recovers from a refu
   await page.getByRole('tab', {name: 'Адаптированное резюме'}).press('ArrowRight');
   await expect(page.getByRole('tab', {name: 'Письмо'})).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('button', {name: 'Скопировать письмо'})).toBeVisible();
+  expect((await page.getByRole('tabpanel', {name: 'Письмо'}).innerText()).split('\n\n').slice(0,4)).toEqual([
+    'Здравствуйте!',
+    'Откликаюсь на вакансию «Инженер данных».',
+    'Из моего опыта: «Разрабатывал отчёты в SQL для отдела продаж».',
+    'Навыки, соответствующие требованиям вакансии: SQL.',
+  ]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
   await page.getByRole('button', {name: 'Другая вакансия'}).click();

@@ -14,7 +14,7 @@ const source='Анна Тестовая\nЖелаемая должность\nС
 const request=(path:string,data:unknown)=>new Request('http://localhost/api/mvp/'+path,{method:'POST',headers:{'content-type':'application/json',origin:'http://localhost'},body:JSON.stringify(data)});
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
 describe('simple MVP',()=>{
- it('sets exact target and uses only source-supported skills without confirmations',()=>{const result=adaptResume(source,vacancy);expect(result.title).toBe(vacancy.title);expect(result.text.split('\n')[0]).toBe(vacancy.title);expect(result.matchedSkills).toEqual(['Excel','B2B']);expect(result.text).toContain('2020–2024: Компания А');expect(result.text).toContain(source);expect(result.text).toContain('Не работала с SQL.');expect(result.coverLetter).not.toContain('Не работала');expect(result.coverLetter).toContain('Вела продажи B2B и отчётность в Excel.');});
+ it('sets exact target and uses only source-supported skills without confirmations',()=>{const result=adaptResume(source,vacancy);expect(result.title).toBe(vacancy.title);expect(result.text.split('\n')[0]).toBe(vacancy.title);expect(result.matchedSkills).toEqual(['Excel','B2B']);expect(result.text).toContain('2020–2024: Компания А');expect(result.text).toContain(source);expect(result.text).toContain('Не работала с SQL.');expect(result.coverLetter).not.toContain('Не работала');expect(result.coverLetter).toContain('«Вела продажи B2B и отчётность в Excel».');});
  it('does not confuse Java with JavaScript or SQL with PostgreSQL',()=>{expect(adaptResume('Работал с JavaScript и PostgreSQL в компании А.',{...vacancy,skills:['Java','SQL'],text:'Требуются Java и SQL.'}).matchedSkills).toEqual([]);});
  it('works honestly without AI configuration',async()=>{vi.stubEnv('JOBMATCH_AI_ENABLED','false');expect((await adaptWithOwnModel(source,vacancy,new AbortController().signal)).mode).toBe('automatic');});
  it('renders model choices only as exact source quotations',async()=>{vi.stubEnv('JOBMATCH_AI_ENABLED','true');vi.stubEnv('JOBMATCH_AI_SELF_HOSTED','true');vi.stubEnv('JOBMATCH_AI_ENDPOINT','https://own.example/api/chat');vi.stubEnv('JOBMATCH_AI_MODEL','own');vi.stubEnv('JOBMATCH_AI_TOKEN','test-token-sixteen-plus');vi.stubGlobal('fetch',vi.fn(async()=>Response.json({done:true,message:{content:JSON.stringify({indices:[3]})}})));const result=await adaptWithOwnModel(source,vacancy,new AbortController().signal);expect(result.mode).toBe('ai');expect(result.text).toContain(source);});
@@ -66,7 +66,7 @@ describe('resume evidence appears once',()=>{
   expect(result.text).toBe(role.title+'\n\n'+original);
   expect(result.text.split('Работал инженером Python.')).toHaveLength(3);
   expect(result.matchedSkills).toEqual(['Python','SQL']);
-  expect(result.coverLetter).toContain('Работал инженером Python.');
+  expect(result.coverLetter).toContain('«Работал инженером Python».');
   expect(result.coverLetter).not.toContain('Kubernetes');
  });
  it('keeps original context even when the model reorders or repeats selected indices',async()=>{
