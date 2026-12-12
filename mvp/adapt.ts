@@ -39,68 +39,43 @@ export function cleanQuote(line:string){
  * employer nothing they cannot see in the resume. */
 const inventory=/^(?:навыки|ключевые навыки|skills|стек|технологии|инструменты)\s*:/iu;
 const figure=/\d|₽|\bмлн\b|\bтыс\b/iu;
-const impact=/сократ|ускор|увелич|сниз|вырос|внедр|запуст|эконом|обуч|поднял|перевёл|перевел|собрал|автоматиз|оптимиз|заменил|повысил|наставн|ментор|обучил|вырастил|руководил|лидировал/iu;
+const impact=/сократ|ускор|увелич|сниз|вырос|внедр|запуст|эконом|обуч|поднял|перевёл|перевел|собрал|автоматиз|оптимиз|заменил|повысил|наставн|ментор|обучил|вырастил|руководил|лидировал|подготов|достиг|привл[её]к|привлек|создал/iu;
 /** A dated employer header is a placeholder, not a claim: "2021 — 2024, Яндекс". */
 const header=/^\s*(?:\d{4}\b|[а-я]{3,8}\.?\s*\d{4}\b)/iu;
-/** Result first, duty second, inventory never. */
-const score=(line:string,hits:number)=>(inventory.test(line)?-100:0)+(figure.test(line)?5:0)+(impact.test(line)?3:0)+hits;
+const LETTER_LIMIT=900;
 
-/** Employer-facing letter built only from exact resume evidence. No invented
- * achievements, no claimed motivation, no skill the resume does not show. */
-function buildLocalCoverLetter(title:string,relevant:readonly string[],matchedSkills:readonly string[],evidence:readonly string[]=[]){
- const role=vacancyTitle(title);
- const target=`на вакансию «${role}»`;
- const quote=(line:string)=>{
-  const clean=cleanQuote(line);
-  return `«${clean}${/[.!?\u2026]$/u.test(clean)?'':'.'}»`;
- };
- const fallback=[
-  'Здравствуйте!',
-  `Откликаюсь ${target}.`,
-  'Один вопрос, который всё решает: какой результат на этой позиции важнее всего в первые недели?'
- ].join('\n\n');
- // Compare and rank the wording itself: a leading "-" must not hide a keyword list.
- const bare=(line:string)=>cleanQuote(line);
- const clean=relevant.map(bare);
- const anchors=clean.map((line,index)=>({line,index,hits:matchedSkills.filter(skill=>contains(line,skill)).length}));
- // A result the vacancy does not name by a keyword still beats a duty line:
- // "ускорил сборку на 40%" and "наставник для трёх джунов" say more than
- // "разрабатывал интерфейсы". Never quote a dated employer header.
- const supportive=evidence
-  .map(line=>bare(line.trim()))
-  .filter(line=>line.length>=12&&line.length<=300&&!inventory.test(line)&&!header.test(line)&&impact.test(line)&&!clean.includes(line));
- const candidates=[...anchors,...supportive.map((line,index)=>({line,index:1000+index,hits:0}))].filter(({line})=>!inventory.test(line)&&!header.test(line));
- const pool=candidates;
- // Prefer a concise, explicitly relevant quotation over a generic introduction.
- // Overlong passages remain intact; do not crop away team attribution or qualifiers.
- const concise=pool.filter(({line})=>line.length<=240);
- const closing='Предлагаю сделать созвон на 20 минут: покажу, как этот опыт ложится на ваши задачи, и отвечу на вопросы по резюме. И сразу встречный вопрос: какой результат вы ждёте от этой роли в первые недели?';
- const compose=(lead:string,rest:readonly string[],skills:string)=>[
-  'Здравствуйте!',
-  quote(lead),
-  `Откликаюсь ${target}.`,
-  rest.length?`Ещё из моего опыта:\n${rest.map(line=>`• ${quote(line)}`).join('\n')}`:'',
-  skills?`Совпадает с требованиями вакансии: ${skills}.`:'',
+function experienceParagraph(line:string){
+ const expressive=/[!?…]$|\.{2,}$/u.test(line);
+ return expressive ? `Из моего опыта: «${line}»` : `Из моего опыта: «${line.replace(/\.$/u,'')}».`;
+}
+
+/** Rank complete source passages and keep team attribution and qualifiers intact. */
+function buildLocalCoverLetter(title:string,evidence:readonly string[],matchedSkills:readonly string[]){
+ const opening=['Здравствуйте!',`Откликаюсь на вакансию «${title}».`];
+ const closing='Предлагаю обсудить мой опыт и задачи позиции на собеседовании. Спасибо за внимание!';
+ const candidates=evidence.map(raw=>cleanQuote(raw))
+  .filter(line=>line.length>=12&&line.length<=500&&!inventory.test(line)&&!header.test(line))
+  .map(line=>{
+   const hits=matchedSkills.filter(skill=>contains(line,skill)).length;
+   const result=impact.test(line);
+   const measured=figure.test(line);
+   return {line,hits,result,priority:2*Number(result)+Number(measured)};
+  })
+  .filter(candidate=>candidate.result||candidate.hits>0)
+  .sort((a,b)=>b.priority-a.priority||b.hits-a.hits);
+ const compose=(experience:string,skills:readonly string[])=>[
+  ...opening,experience,
+  skills.length?`Навыки, соответствующие требованиям вакансии: ${skills.join(', ')}.`:'',
   closing
  ].filter(Boolean).join('\n\n');
- const [lead]=(concise.length?concise:pool)
-  .sort((a,b)=>score(b.line,b.hits)-score(a.line,a.hits)||a.index-b.index)
-  .filter(({line})=>compose(line,[],'').length<900);
- if(!lead)return fallback;
- const seen=new Set([lead.line]);
- const rest=pool
-  .filter(({line})=>!seen.has(line))
-  .sort((a,b)=>score(b.line,b.hits)-score(a.line,a.hits)||a.index-b.index)
-  .filter(({line})=>{if(seen.has(line))return false;seen.add(line);return true;})
-  .slice(0,2)
-  .map(({line})=>line);
- // Remove optional blocks whole: never truncate a quotation or its qualifiers.
- let skills=matchedSkills.slice(0,5).join(', ');
- while(compose(lead.line,rest,skills).length>=900){
-  if(rest.length){rest.pop();continue;}
-  skills='';
+ const lead=candidates.map(({line})=>experienceParagraph(line))
+  .find(paragraph=>compose(paragraph,matchedSkills.slice(0,1)).length<LETTER_LIMIT)??'';
+ const skills:string[]=[];
+ for(const skill of matchedSkills){
+  if(compose(lead,[...skills,skill]).length>=LETTER_LIMIT)break;
+  skills.push(skill);
  }
- return compose(lead.line,rest,skills);
+ return compose(lead,skills);
 }
 
 export function adaptResume(resume:string,vacancy:Vacancy){
@@ -119,6 +94,6 @@ export function adaptResume(resume:string,vacancy:Vacancy){
  // candidate's previous self-title and never a paraphrase of it.
  const title=vacancyTitle(vacancy.title);
  const sections=[title,body.text].filter(Boolean);
- const coverLetter=buildLocalCoverLetter(title,unique,matchedSkills,lines);
+ const coverLetter=buildLocalCoverLetter(title,lines,matchedSkills);
  return {adaptationNote:evidenceNote(body.reorderedGroups),title,text:sections.join('\n\n'),coverLetter,mode:'automatic' as const,matchedSkills,missingSkills};
 }

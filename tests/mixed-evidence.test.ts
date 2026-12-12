@@ -16,7 +16,7 @@ describe('independent trailing denial after a complete result caveat',()=>{
   const result=adaptResume(source,vacancy);
   expect(result.matchedSkills).toEqual(['React']);
   expect(result.missingSkills).toContain('Docker');
-  expect(result.coverLetter).toContain('«'+fact+'.»');
+  expect(result.coverLetter).toContain('«'+fact+'».');
   expect(result.coverLetter).not.toContain('Docker');
   expect(result.coverLetter.length).toBeLessThan(900);
   expect(result.text).toBe(vacancy.title+'\n\n'+source);
@@ -24,7 +24,7 @@ describe('independent trailing denial after a complete result caveat',()=>{
  it('keeps the other approved caveat, attribution and bounds intact',()=>{
   const sourceFact='Автоматизировал проверку TypeScript-кода и снизил число ручных проверок на 30% совместно с командой; оценка относится только к внутреннему проекту, получена за один квартал и не подтверждает эффект для других продуктов';
   const result=adaptResume(sourceFact+'; '+denial,vacancy);
-  expect(result.coverLetter).toContain('«'+sourceFact+'.»');
+  expect(result.coverLetter).toContain('«'+sourceFact+'».');
   expect(result.matchedSkills).toEqual(['TypeScript']);
   expect(result.coverLetter).not.toContain('Docker');
  });

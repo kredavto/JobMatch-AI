@@ -39,7 +39,7 @@ it.each([
  'Разрабатывал Python-сервисы для обучения сотрудников.'
 ])('keeps actual positive evidence without substring false negatives: %s',line=>{
  expect(eligibleEvidence(line).has(line)).toBe(true);
- const result=adaptResume(line,vacancy);expect(result.matchedSkills.length).toBeGreaterThan(0);expect(result.coverLetter).toContain(line);expect(result.text).toContain(line);
+ const result=adaptResume(line,vacancy);expect(result.matchedSkills.length).toBeGreaterThan(0);expect(result.coverLetter).toContain(`«${line.slice(0,-1)}».`);expect(result.text).toContain(line);
 });
 it('retains original wording even when a cautious negative filter suppresses emphasis',()=>{
  const source='Использовал не только Python, но и SQL для разработки.';
@@ -56,7 +56,7 @@ describe('measured results with bounded caveats',()=>{
  it.each(facts)('keeps the complete result and its scope qualifier: %s',line=>{
   expect(eligibleEvidence(line).has(line)).toBe(true);
   const result=adaptResume(line,role);
-  expect(result.coverLetter).toContain('«'+line+'»');
+  expect(result.coverLetter).toContain('«'+line.slice(0,-1)+'».');
   expect(result.coverLetter).not.toContain('Docker');
   expect(result.missingSkills).toContain('Docker');
   expect(result.coverLetter.length).toBeLessThan(900);
@@ -67,7 +67,7 @@ describe('measured results with bounded caveats',()=>{
   const result=adaptResume(line,{...role,text:'Next.js Docker',skills:['Next.js','Docker']});
   expect(eligibleEvidence(line).has(line)).toBe(true);
   expect(result.matchedSkills).toEqual(['Next.js']);
-  expect(result.coverLetter).toContain('«'+line+'»');
+  expect(result.coverLetter).toContain('«'+line.slice(0,-1)+'».');
   expect(result.coverLetter).not.toContain('Docker');
  });
  it('retains full long quotations when shortening the supporting list',()=>{
@@ -76,8 +76,8 @@ describe('measured results with bounded caveats',()=>{
   const result=adaptResume(source,{...role,text:role.text+' JavaScript',skills:[...role.skills,'JavaScript']});
   const quotes=[...result.coverLetter.matchAll(/«([^»]+)»/g)].map(match=>match[1]).filter(quote=>quote!==result.title);
   expect(quotes.length).toBeGreaterThan(0);
-  for(const quote of quotes)expect([...facts,third]).toContain(quote);
-  expect(quotes[0]).toBe(facts[0]);
+  for(const quote of quotes)expect([...facts,third]).toContain(quote+'.');
+  expect(quotes[0]+'.').toBe(facts[0]);
   expect(result.coverLetter.length).toBeLessThan(900);
   expect(result.text).toContain(source);
  });

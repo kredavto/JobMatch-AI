@@ -6,7 +6,7 @@ const vacancy={title:'Менеджер корпоративных продаж B
 it('recognizes explicit B2B, corporate sales, negotiation and CRM evidence without inventing Python',()=>{
  const result=adaptResume(resume,vacancy);
  expect(result.matchedSkills).toEqual(['B2B','Корпоративные продажи','Переговоры','CRM']);
- expect(result.missingSkills).toEqual(['Python']);expect(result.coverLetter).toContain('Вёл корпоративные продажи B2B и переговоры с заказчиками.');expect(result.coverLetter).not.toContain('Python');expect(result.text).toContain(resume);expect(result).not.toHaveProperty('score');
+ expect(result.missingSkills).toEqual(['Python']);expect(result.coverLetter).toContain('«Вёл корпоративные продажи B2B и переговоры с заказчиками».');expect(result.coverLetter).not.toContain('Python');expect(result.text).toContain(resume);expect(result).not.toHaveProperty('score');
 });
 it('still recognizes literal B2B in vacancy prose when structured skills are absent',()=>{
  const result=adaptResume(resume,{...vacancy,skills:[]});expect(result.matchedSkills).toEqual(['CRM','B2B']);expect(result.coverLetter).toContain('переговоры с заказчиками');expect(result.missingSkills).toEqual(['Python']);
