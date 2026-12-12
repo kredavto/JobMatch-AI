@@ -5,7 +5,7 @@ import {getVercelOidcTokenSync} from '@vercel/oidc';
 import {aiConfig} from '../lib/ai-provider';
 import {boundedBody} from '../lib/body';
 import {UserError} from '../lib/errors';
-import {adaptResume,vacancyTitle} from './adapt';
+import {adaptResume,composeCoverLetter,vacancyTitle} from './adapt';
 import type {Vacancy} from './contracts';
 
 // Verified in the live catalog on 2026-11-08. No automatic model/provider fallbacks.
@@ -55,10 +55,12 @@ function providerFailure(status:number):never{
 
 /** A real model selects evidence; the application never invents candidate qualifications. */
 export async function adaptWithOwnModel(resume:string,vacancy:Vacancy,signal:AbortSignal){
- const result=adaptResume(resume,vacancy);
- if(process.env.JOBMATCH_AI_ENABLED!=='true')return result;
+ if(process.env.JOBMATCH_AI_ENABLED!=='true')return adaptResume(resume,vacancy);
+ const invalidResume=()=>new UserError('Для ИИ нужен текст резюме до 40 КБ и 200 абзацев. Сократите файл и повторите загрузку.',400);
+ if(Buffer.byteLength(resume,'utf8')>40000)throw invalidResume();
  const lines=resume.replace(/\r\n?/g,'\n').split('\n').map(line=>line.trim()).filter(line=>line.length>=12&&line.length<=500);
- if(!lines.length||lines.length>200||Buffer.byteLength(resume,'utf8')>40000)throw new UserError('Для ИИ нужен текст резюме до 40 КБ и 200 абзацев. Сократите файл и повторите загрузку.',400);
+ if(!lines.length||lines.length>200)throw invalidResume();
+ const result=adaptResume(resume,vacancy);
  const schema=z.object({indices:z.array(z.number().int().min(0).max(lines.length-1)).max(5)}).strict();
  const deadline=AbortSignal.any([signal,AbortSignal.timeout(25000)]);
  const messages=[{role:'system',content:instructions},{role:'user',content:JSON.stringify({vacancy:{title:vacancy.title,text:vacancy.text.slice(0,16000)},lines})}];
@@ -95,8 +97,8 @@ export async function adaptWithOwnModel(resume:string,vacancy:Vacancy,signal:Abo
   // local path, retaining the whole-resume section/contact/instruction gates.
   const passages=[...new Set([...new Set(chosen.indices)].flatMap(index=>[...eligibleEvidence(lines[index])].filter(passage=>eligible.has(passage))))];
   const title=vacancyTitle(vacancy.title);
-  const company=vacancy.company?` в компании «${vacancy.company}»`:'';
-  const coverLetter=[`Здравствуйте!\n\nОткликаюсь на вакансию «${title}»${company}.`,passages.length?'Из моего опыта:\n'+passages.slice(0,3).map(line=>'• '+line).join('\n'):'Направляю резюме для рассмотрения моей кандидатуры.','Готов обсудить задачи позиции и мой опыт. Спасибо за внимание!'].join('\n\n');
+  // An empty model selection must stay empty even when the resume contains achievements.
+  const coverLetter=composeCoverLetter(title,passages,result.matchedSkills,passages.length?[...eligible]:[]);
   const body=prioritizeEvidence(resume.trim(),passages);
   // A valid empty selection is an AI result, not a fabricated matching skill.
   return {...result,title,text:[title,body.text].join('\n\n'),adaptationNote:evidenceNote(body.reorderedGroups),coverLetter,mode:'ai' as const};
