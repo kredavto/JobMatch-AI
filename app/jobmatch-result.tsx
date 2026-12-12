@@ -112,6 +112,10 @@ export function ResultPanel({result, originalResume, vacancy, onReset}: {
       </div>
       <button type="button" className="job-reset" onClick={onReset}>Другая вакансия</button>
     </div>
+    <details className="job-description">
+      <summary>Текст вакансии</summary>
+      <div>{vacancy.text}</div>
+    </details>
     <div ref={tabs} className="job-tabs" role="tablist" aria-label="Результат"
       onKeyDown={event => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

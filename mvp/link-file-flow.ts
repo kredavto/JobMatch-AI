@@ -13,9 +13,9 @@ function cleanVacancyLink(value: string) {
 export function pastedVacancyLink(value: string) {
   const clean = cleanVacancyLink(value);
   // A share sheet can put the job title and employer on separate lines.
-  const matches = clean.match(/(?:^|[\s«(])https:\/\/(?:[a-z0-9-]+\.)?hh\.ru\/vacancy\/\d{1,15}\/?(?:[?#][^\s»]*)?(?=$|[\s»),.])/giu);
+  const matches = clean.match(/(?:^|[\s«(:："])https:\/\/(?:[a-z0-9-]+\.)?hh\.ru\/vacancy\/\d{1,15}\/?(?:[?#][^\s»]*)?(?=$|[\s»),."])/giu);
   if (matches && matches.length > 1) return '';
-  const link = matches?.[0].replace(/^[\s«(]+|[»),.]+$/gu,'') ?? clean;
+  const link = matches?.[0].replace(/^[\s«(:："]+|[»),.]+$/gu,'') ?? clean;
   return httpsVacancyUrl(link) ? link : '';
 }
 
@@ -24,7 +24,7 @@ export function httpsVacancyUrl(value: string) {
   try {
     // Regional links and tracking parameters identify the same vacancy.
     if (/^https:\/\/(?:[a-z0-9-]+\.)?hh\.ru\/vacancy\//i.test(input)) {
-      return `https://hh.ru/vacancy/${hhVacancyId(input)}`;
+      return `https://hh.ru/vacancy/${hhVacancyId(input.split(/[?#]/, 1)[0])}`;
     }
     const url = new URL(input);
     return input.length > 12 && input.length <= 2048 && url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
@@ -45,7 +45,7 @@ export function pastedVacancy(text: string): Vacancy {
 
 export function scheduleVacancy(
   url: string,
-  callbacks: {loading: () => void; loaded: (value: Vacancy) => void; failed: () => void},
+  callbacks: {loading: () => void; loaded: (value: Vacancy) => void; failed: (status?: number) => void},
 ) {
   const controller = new AbortController();
   const {signal} = controller;
@@ -59,11 +59,23 @@ export function scheduleVacancy(
     try {
       const headers: Record<string,string> = {'Content-Type':'application/json'};
       if (isHHVacancy(url)) headers['X-JobMatch-Import']='hh';
-      const response = await fetch('/api/mvp/vacancy', {
-        method: 'POST', headers, body: JSON.stringify({url}), signal,
-      });
-      const vacancy = await responseJson(response, VacancySchema);
-      if (!signal.aborted) callbacks.loaded(vacancy);
+      for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+        const response = await fetch('/api/mvp/vacancy', {
+          method: 'POST', headers, body: JSON.stringify({url}), signal, cache: 'no-store',
+        }).catch(() => null);
+        if (signal.aborted) return;
+        if (response?.ok) {
+          const vacancy = await responseJson(response, VacancySchema);
+          if (!signal.aborted) callbacks.loaded(vacancy);
+          return;
+        }
+        const status = response?.status ?? 0;
+        if (attempt || ![0, 502, 503, 504].includes(status)) {
+          callbacks.failed(status);
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 900));
+      }
     } catch {
       if (!signal.aborted) callbacks.failed();
     } finally {
