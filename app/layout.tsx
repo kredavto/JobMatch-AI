@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   applicationName: 'JobMatch',
   appleWebApp: {capable: true, title: 'JobMatch', statusBarStyle: 'default'},
-  icons: {icon: '/icon.svg', apple: '/apple-touch-icon.png'},
+  icons: {icon: '/icon-192.png', apple: '/apple-touch-icon.png'},
   other: {'apple-mobile-web-app-capable': 'yes'},
 };
 
