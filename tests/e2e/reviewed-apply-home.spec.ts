@@ -28,7 +28,7 @@ async function setup(page:Page){
   }
   return route.continue();
  });
- await page.goto('/');
+ await page.goto('/versions');
  await page.getByLabel('Файл резюме',{exact:true}).setInputFiles({name:'fictional.txt',mimeType:'text/plain',buffer:Buffer.from(input)});
  await page.getByRole('button',{name:'Прочитать файл',exact:true}).click();
  await page.getByRole('button',{name:'Использовать без сохранения',exact:true}).click();
