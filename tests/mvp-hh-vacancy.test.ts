@@ -10,6 +10,7 @@ beforeEach(()=>{
  vi.stubEnv('JOBMATCH_HH_OAUTH_ENABLED','false');vi.stubEnv('HH_CLIENT_SECRET','');vi.stubEnv('HH_SESSION_KEY','');
  vi.stubEnv('HH_USER_AGENT','SyntheticTest/1.0 (test@example.com)');vi.stubEnv('HH_APP_ORIGIN',origin);
  vi.stubEnv('JOBMATCH_HH_APP_ACCESS_TOKEN',access);
+ vi.stubEnv('HH_APP_VACANCY_ORIGIN_ALIASES','');
  cookie='__Host-jm-hh-session=untrusted-applicant-cookie';
  vi.stubGlobal('fetch',vi.fn(async(url:string)=>{
   if(url==='https://api.hh.ru/vacancies/12345')return Response.json(vacancy);
@@ -25,6 +26,20 @@ describe('main vacancy route with server application token (mock transport only)
   expect(JSON.stringify(data)).not.toContain(access);expect(JSON.stringify(data)).not.toContain('do-not-return');
   expect(vi.mocked(fetch).mock.calls.map(([url])=>url)).toEqual(['https://api.hh.ru/vacancies/12345']);
   for(const [,options] of vi.mocked(fetch).mock.calls)expect(options).toMatchObject({method:'GET',redirect:'error',cache:'no-store',headers:{Authorization:'Bearer '+access}});
+ });
+ it('imports regional URLs from a configured alias and rejects cross-origin alias requests',async()=>{
+  const number='139528182', alias='https://alternate.example';
+  vi.stubEnv('HH_APP_VACANCY_ORIGIN_ALIASES',alias);
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({...vacancy,id:number}));
+  const linked='https://spb.hh.ru/vacancy/'+number+'?hhtmFrom=vacancy_search_list';
+  const aliasRequest=(site:string)=>new Request(alias+'/api/mvp/vacancy',{
+   method:'POST',headers:{origin:site,'content-type':'application/json','x-forwarded-for':String(++ip)},body:JSON.stringify({url:linked}),
+  });
+  const result=await POST(aliasRequest(alias));
+  expect(result.status).toBe(200);
+  expect(await result.json()).toMatchObject({url:'https://hh.ru/vacancy/'+number,title:'Engineer'});
+  expect((await POST(aliasRequest(origin))).status).toBe(403);
+  expect(vi.mocked(fetch).mock.calls.map(([url])=>url)).toEqual(['https://api.hh.ru/vacancies/'+number]);
  });
  it('ignores absent or tampered applicant cookies',async()=>{
   for(const value of ['',cookie])expect((await POST(request(value))).status).toBe(200);

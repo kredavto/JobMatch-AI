@@ -41,3 +41,5 @@ Official sources checked 2026-11-10:
 - https://api.hh.ru/openapi/redoc#section/Avtorizaciya/Avtorizaciya-polzovatelya
 - https://api.hh.ru/openapi/redoc#tag/Informaciya-o-soiskatele/operation/get-current-user-info
 - https://api.hh.ru/openapi/redoc#tag/Prosmotr-rezyume/operation/get-resume
+
+Для чтения вакансий через серверный токен приложения дополнительные HTTPS-адреса того же проекта можно перечислить через запятую в `HH_APP_VACANCY_ORIGIN_ALIASES`. Для этого запроса заголовок Origin должен совпадать с адресом приложения. Настройка OAuth по-прежнему использует `HH_APP_ORIGIN`.
