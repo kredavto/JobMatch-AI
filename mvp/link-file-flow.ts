@@ -11,7 +11,11 @@ function cleanVacancyLink(value: string) {
 }
 
 export function pastedVacancyLink(value: string) {
-  const link = cleanVacancyLink(value);
+  const clean = cleanVacancyLink(value);
+  // A share sheet can put the job title and employer on separate lines.
+  const matches = clean.match(/(?:^|[\s«(])https:\/\/(?:[a-z0-9-]+\.)?hh\.ru\/vacancy\/\d{1,15}\/?(?:[?#][^\s»]*)?(?=$|[\s»),.])/giu);
+  if (matches && matches.length > 1) return '';
+  const link = matches?.[0].replace(/^[\s«(]+|[»),.]+$/gu,'') ?? clean;
   return httpsVacancyUrl(link) ? link : '';
 }
 
@@ -53,8 +57,10 @@ export function scheduleVacancy(
       callbacks.failed();
     }, 40_000);
     try {
+      const headers: Record<string,string> = {'Content-Type':'application/json'};
+      if (isHHVacancy(url)) headers['X-JobMatch-Import']='hh';
       const response = await fetch('/api/mvp/vacancy', {
-        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url}), signal,
+        method: 'POST', headers, body: JSON.stringify({url}), signal,
       });
       const vacancy = await responseJson(response, VacancySchema);
       if (!signal.aborted) callbacks.loaded(vacancy);
