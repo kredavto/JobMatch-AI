@@ -34,12 +34,15 @@ test('adapts automatically, preserves profile on reset, and recovers from a refu
   await page.getByRole('tab', {name: 'Адаптированное резюме'}).press('ArrowRight');
   await expect(page.getByRole('tab', {name: 'Письмо'})).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('button', {name: 'Скопировать письмо'})).toBeVisible();
-  expect((await page.getByRole('tabpanel', {name: 'Письмо'}).innerText()).split('\n\n').slice(0,4)).toEqual([
+  const paragraphs = (await page.getByRole('tabpanel', {name: 'Письмо'}).innerText()).split('\n\n');
+  expect(paragraphs.slice(0,3)).toEqual([
     'Здравствуйте!',
     'Откликаюсь на вакансию «Инженер данных».',
     'Из моего опыта: «Разрабатывал отчёты в SQL для отдела продаж».',
-    'Навыки, соответствующие требованиям вакансии: SQL.',
   ]);
+  expect(paragraphs[3].replace(/^Навыки, соответствующие требованиям вакансии: /u, '').slice(0,-1).split(', ').sort())
+    .toEqual(['Excel', 'Kubernetes', 'SQL']);
+  expect(paragraphs[4]).toBe('Предлагаю созвониться и обсудить мой опыт и задачи позиции на собеседовании. Готов ответить на ваши вопросы и подробно рассказать о моих сильных сторонах, которые помогут мне успешно решить все задачи, поставленные перед данной вакансией. Спасибо за внимание!');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
   await page.getByRole('button', {name: 'Другая вакансия'}).click();

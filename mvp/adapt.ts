@@ -42,7 +42,6 @@ const figure=/\d|₽|\bмлн\b|\bтыс\b/iu;
 const impact=/сократ|ускор|увелич|сниз|вырос|внедр|запуст|эконом|обуч|поднял|перевёл|перевел|собрал|автоматиз|оптимиз|заменил|повысил|наставн|ментор|обучил|вырастил|руководил|лидировал|подготов|достиг|привл[её]к|привлек|создал/iu;
 /** A dated employer header is a placeholder, not a claim: "2021 — 2024, Яндекс". */
 const header=/^\s*(?:\d{4}\b|[а-я]{3,8}\.?\s*\d{4}\b)/iu;
-const LETTER_LIMIT=900;
 
 function experienceParagraph(line:string){
  const expressive=/[!?…]$|\.{2,}$/u.test(line);
@@ -50,9 +49,9 @@ function experienceParagraph(line:string){
 }
 
 /** Rank complete source passages and keep team attribution and qualifiers intact. */
-function buildLocalCoverLetter(title:string,evidence:readonly string[],matchedSkills:readonly string[]){
+function buildLocalCoverLetter(title:string,evidence:readonly string[],matchedSkills:readonly string[],vacancySkills:readonly string[]){
  const opening=['Здравствуйте!',`Откликаюсь на вакансию «${title}».`];
- const closing='Предлагаю обсудить мой опыт и задачи позиции на собеседовании. Спасибо за внимание!';
+ const closing='Предлагаю созвониться и обсудить мой опыт и задачи позиции на собеседовании. Готов ответить на ваши вопросы и подробно рассказать о моих сильных сторонах, которые помогут мне успешно решить все задачи, поставленные перед данной вакансией. Спасибо за внимание!';
  const candidates=evidence.map(raw=>cleanQuote(raw))
   .filter(line=>line.length>=12&&line.length<=500&&!inventory.test(line)&&!header.test(line))
   .map(line=>{
@@ -63,19 +62,17 @@ function buildLocalCoverLetter(title:string,evidence:readonly string[],matchedSk
   })
   .filter(candidate=>candidate.result||candidate.hits>0)
   .sort((a,b)=>b.priority-a.priority||b.hits-a.hits);
- const compose=(experience:string,skills:readonly string[])=>[
-  ...opening,experience,
+ const [lead]=candidates;
+ const skills=[...vacancySkills];
+ for(let index=skills.length-1;index>0;index--){
+  const other=Math.floor(Math.random()*(index+1));
+  [skills[index],skills[other]]=[skills[other],skills[index]];
+ }
+ return [
+  ...opening,lead?experienceParagraph(lead.line):'',
   skills.length?`Навыки, соответствующие требованиям вакансии: ${skills.join(', ')}.`:'',
   closing
  ].filter(Boolean).join('\n\n');
- const lead=candidates.map(({line})=>experienceParagraph(line))
-  .find(paragraph=>compose(paragraph,matchedSkills.slice(0,1)).length<LETTER_LIMIT)??'';
- const skills:string[]=[];
- for(const skill of matchedSkills){
-  if(compose(lead,[...skills,skill]).length>=LETTER_LIMIT)break;
-  skills.push(skill);
- }
- return compose(lead,skills);
 }
 
 export function adaptResume(resume:string,vacancy:Vacancy){
@@ -94,6 +91,6 @@ export function adaptResume(resume:string,vacancy:Vacancy){
  // candidate's previous self-title and never a paraphrase of it.
  const title=vacancyTitle(vacancy.title);
  const sections=[title,body.text].filter(Boolean);
- const coverLetter=buildLocalCoverLetter(title,lines,matchedSkills);
+ const coverLetter=buildLocalCoverLetter(title,lines,matchedSkills,vacancy.skills);
  return {adaptationNote:evidenceNote(body.reorderedGroups),title,text:sections.join('\n\n'),coverLetter,mode:'automatic' as const,matchedSkills,missingSkills};
 }

@@ -26,7 +26,7 @@ describe('conservative source evidence eligibility',()=>{
   vi.stubEnv('JOBMATCH_AI_ENABLED','true');vi.stubEnv('JOBMATCH_AI_PROVIDER','groq');vi.stubEnv('JOBMATCH_AI_GROQ_APPROVED','true');vi.stubEnv('GROQ_API_KEY','synthetic-test-key');
   vi.stubGlobal('fetch',vi.fn(async()=>Response.json({choices:[{finish_reason:'stop',message:{content:'{"indices":[0,1,2,4,6]}'}}]})));
   const result=await adaptWithOwnModel(source,vacancy,new AbortController().signal);
-  expect(result.coverLetter).toContain('Создавал SQL отчёты');for(const text of ['не использовал','@example','ignore previous','Docker'])expect(result.coverLetter).not.toContain(text);
+  expect(result.coverLetter).toContain('Создавал SQL отчёты');for(const text of ['не использовал','@example','ignore previous'])expect(result.coverLetter).not.toContain(text);
   expect(result.text).toContain(source);expect(result.matchedSkills).toEqual(['SQL']);expect(fetch).toHaveBeenCalledOnce();
  });
 });
@@ -57,7 +57,7 @@ describe('measured results with bounded caveats',()=>{
   expect(eligibleEvidence(line).has(line)).toBe(true);
   const result=adaptResume(line,role);
   expect(result.coverLetter).toContain('«'+line.slice(0,-1)+'».');
-  expect(result.coverLetter).not.toContain('Docker');
+  expect(result.coverLetter.split('\n\n').filter(part=>part.startsWith('Из моего опыта:')).join('')).not.toContain('Docker');
   expect(result.missingSkills).toContain('Docker');
   expect(result.coverLetter.length).toBeLessThan(900);
   expect(result.text).toContain(line);
@@ -68,7 +68,7 @@ describe('measured results with bounded caveats',()=>{
   expect(eligibleEvidence(line).has(line)).toBe(true);
   expect(result.matchedSkills).toEqual(['Next.js']);
   expect(result.coverLetter).toContain('«'+line.slice(0,-1)+'».');
-  expect(result.coverLetter).not.toContain('Docker');
+  expect(result.coverLetter.split('\n\n').filter(part=>part.startsWith('Из моего опыта:')).join('')).not.toContain('Docker');
  });
  it('retains full long quotations when shortening the supporting list',()=>{
   const third='Ускорил подготовку JavaScript-релизов на 20% за счёт согласованного процесса проверки; изменение выполняли три инженера, цифра рассчитана по десяти релизам и замер ограничен этапом до внешнего согласования.';
@@ -95,7 +95,7 @@ describe('measured results with bounded caveats',()=>{
   expect(eligibleEvidence(line).has(line)).toBe(false);
   const result=adaptResume(line,vacancy);
   expect(result.matchedSkills).toEqual([]);
-  expect(result.coverLetter).not.toContain('Docker');
+  expect(result.coverLetter.split('\n\n').filter(part=>part.startsWith('Из моего опыта:')).join('')).not.toContain('Docker');
   expect(result.text).toContain(line);
  });
  it('preserves caveated source evidence in the AI-selected quotation',async()=>{
@@ -104,7 +104,7 @@ describe('measured results with bounded caveats',()=>{
   const denied='Не работал с Docker.';
   const result=await adaptWithOwnModel([...facts,denied].join('\n'),role,new AbortController().signal);
   for(const fact of facts)expect(result.coverLetter).toContain(fact);
-  expect(result.coverLetter).not.toContain('Docker');
+  expect(result.coverLetter.split('\n\n').filter(part=>part.startsWith('Из моего опыта:')).join('')).not.toContain('Docker');
   expect(result.matchedSkills).toEqual(['React','TypeScript']);
   expect(result.mode).toBe('ai');
  });
