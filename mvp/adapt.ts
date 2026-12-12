@@ -47,7 +47,7 @@ const score=(line:string,hits:number)=>(inventory.test(line)?-100:0)+(figure.tes
 
 /** Employer-facing letter built only from exact resume evidence. No invented
  * achievements, no claimed motivation, no skill the resume does not show. */
-function buildLocalCoverLetter(title:string,relevant:readonly string[],matchedSkills:readonly string[],evidence:readonly string[]=[]){
+export function composeCoverLetter(title:string,relevant:readonly string[],matchedSkills:readonly string[],evidence:readonly string[]=[]){
  const role=vacancyTitle(title);
  const target=`на вакансию «${role}»`;
  const quote=(line:string)=>{
@@ -119,6 +119,6 @@ export function adaptResume(resume:string,vacancy:Vacancy){
  // candidate's previous self-title and never a paraphrase of it.
  const title=vacancyTitle(vacancy.title);
  const sections=[title,body.text].filter(Boolean);
- const coverLetter=buildLocalCoverLetter(title,unique,matchedSkills,lines);
+ const coverLetter=composeCoverLetter(title,unique,matchedSkills,lines);
  return {adaptationNote:evidenceNote(body.reorderedGroups),title,text:sections.join('\n\n'),coverLetter,mode:'automatic' as const,matchedSkills,missingSkills};
 }
