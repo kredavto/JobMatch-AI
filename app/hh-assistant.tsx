@@ -1,4 +1,6 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
+
+const cloud=process.env.NEXT_PUBLIC_JOBMATCH_CLOUD==='1';
 import {eligibleEvidence} from '../mvp/eligible-evidence';
 import {cleanQuote} from '../mvp/adapt';
 import type {EditedResume} from '../mvp/resume-editor';
@@ -10,6 +12,7 @@ function summary(result:EditedResume) {
 }
 type Row={id:string;title:string};
 export default function HHAssistant({result,vacancy}:{result:EditedResume;vacancy:string}) {
+  const desktop=useRef<HTMLDialogElement>(null);
   const [about,setAbout]=useState(()=>summary(result));
   const [rows,setRows]=useState<Row[]>([]);
   const [id,setId]=useState('');
@@ -23,17 +26,29 @@ export default function HHAssistant({result,vacancy}:{result:EditedResume;vacanc
   const [review,setReview]=useState(false);
   const [letter,setLetter]=useState(result.coverLetter);
   const locked=stage!=='list'&&stage!=='start';
+  function openDesktop(){
+    const dialog=desktop.current;
+    const frame=dialog?.querySelector('iframe');
+    if(dialog&&frame){
+      frame.src='/desktop/vnc.html?autoconnect=true&resize=scale&path=desktop/socket&reconnect=true';
+      dialog.showModal();
+    }
+  }
   async function request(action:string,selection=query){
     const token=location.hash.match(/^#hh-agent=([a-f0-9]{64})$/)?.[1];
-    if(!token){setMessage('Откройте личную ссылку, которую показывает локальный помощник на компьютере. В обычной вкладке доступен ручной перенос.');return;}
+    if(!cloud&&!token){setMessage('Откройте личную ссылку, которую показывает локальный помощник на компьютере. В обычной вкладке доступен ручной перенос.');return;}
     setBusy(true);
     setMessage('');
     if(action==='start'||action==='specialize')setStage('verify');
     try{
-      const response=await fetch('/local-hh',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      const response=await fetch('/local-hh',{method:'POST',redirect:'error',headers:{...(cloud?{}:{Authorization:'Bearer '+token}),'Content-Type':'application/json'},
         body:JSON.stringify(action==='list'?{action}:{action,id,query:selection,title:result.title,about,vacancy,consent,letter:action==='review'?letter:undefined})});
       if(!response.ok)throw Error();
       const data=await response.json();
+      if(data.state==='disconnected'){
+        setRows([]);setId('');setConsent(false);setStage('list');setReview(false);setUrl('');setOptions([]);setQuery('');
+        setMessage('Сеанс hh.ru завершён.');
+      }
       if(data.state==='list'){setRows(data.rows);setStage('start');}
       if(data.state==='specialty'){
         setOptions(data.options??[]);
@@ -42,7 +57,10 @@ export default function HHAssistant({result,vacancy}:{result:EditedResume;vacanc
       }
       if(data.state==='paused')setMessage(data.message);
       if(data.state==='saved'){setUrl(data.url);setStage('saved');}
-      if(data.state==='review')setMessage('Проверьте резюме и письмо в браузере помощника. Отклик ещё не отправлен.');
+      if(data.state==='review'){
+        setMessage('Проверьте резюме и письмо в браузере помощника. Отклик ещё не отправлен.');
+        if(cloud)openDesktop();
+      }
     }catch{
       setMessage(action==='review'?'Не удалось подтвердить заполнение формы. Проверьте её в браузере помощника. Отклик не отправлен.':
         'Проверьте вход и открытую страницу hh.ru в браузере помощника. Сохранение не подтверждено.');
@@ -50,13 +68,22 @@ export default function HHAssistant({result,vacancy}:{result:EditedResume;vacanc
   }
   return <section className="job-card hh-transfer" aria-label="Помощник hh.ru">
     <h3>Перенос на hh.ru</h3>
+    {cloud&&<>
+      <p>Войдите на hh.ru в браузере на вашем сервере. Администратор сервера имеет доступ к сеансу. Для ввода на телефоне используйте клавиатуру в боковом меню окна.</p>
+      <button className="job-outline" disabled={busy} onClick={()=>openDesktop()}>Открыть hh.ru в JobMatch</button>
+      <dialog className="hh-desktop" ref={desktop} aria-label="Облачный браузер hh.ru" onClose={e=>e.currentTarget.querySelector('iframe')?.removeAttribute('src')}>
+        <button className="job-outline" onClick={()=>desktop.current?.close()}>← Вернуться в JobMatch</button>
+        <iframe title="Браузер помощника" />
+      </dialog>
+      <button className="job-outline" disabled={busy} onClick={()=>{if(window.confirm('Закрыть браузер и завершить сеанс hh.ru на сервере?'))void request('disconnect');}}>Завершить сеанс hh.ru</button>
+    </>}
     <p>Дубликат публикуется с видимостью оригинала. Изменятся только название и раздел «О себе» в копии.</p>
     <label>Название<input readOnly value={result.title}/></label>
     <label>О себе<textarea rows={7} maxLength={4000} value={about} disabled={busy||locked} onChange={e=>setAbout(e.target.value)}/></label>
     {!locked&&<button className="job-outline" onClick={async()=>{
       try{await navigator.clipboard.writeText(about);setMessage('Раздел «О себе» скопирован.');}catch{setMessage('Выделите текст и скопируйте вручную.');}
     }} disabled={!about.trim()}>Скопировать «О себе»</button>}
-    {stage==='list'&&<><p>Для автоматического переноса нужен локальный помощник JobMatch с открытым аккаунтом hh.ru. На телефоне используйте его личную HTTPS-ссылку.</p>
+    {stage==='list'&&<>{!cloud&&<p>Для автоматического переноса нужен локальный помощник JobMatch с открытым аккаунтом hh.ru. На телефоне используйте его личную HTTPS-ссылку.</p>}
       <button className="job-outline" disabled={busy} onClick={()=>request('list')}>Загрузить мои резюме</button></>}
     {stage==='start'&&<>
       <label>Исходное резюме<select value={id} disabled={busy} onChange={e=>{setId(e.target.value);setConsent(false);}}>

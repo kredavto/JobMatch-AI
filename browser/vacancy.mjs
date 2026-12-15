@@ -7,7 +7,7 @@ const production='https://jobmatch-ai-phi.vercel.app';
 export async function cloudVacancy(url, signal) {
   if(!/^https:\/\/hh\.ru\/vacancy\/\d{1,15}$/.test(url)) throw Error('Invalid vacancy');
   signal.throwIfAborted();
-  const browser=await chromium.launch({timeout:6000});
+  const browser=await chromium.launch({executablePath:process.env.JOBMATCH_CHROMIUM,timeout:6000});
   const stop=()=>void browser.close().catch(()=>{});
   signal.addEventListener('abort',stop,{once:true});
   try {

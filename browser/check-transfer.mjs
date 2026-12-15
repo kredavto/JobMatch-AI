@@ -12,6 +12,7 @@ const handle=app.getRequestHandler();
 const origin='http://127.0.0.1:3282';
 const original='a'.repeat(32),copy='b'.repeat(32),title='Директор по работе с ВИП-клиентами';
 const vacancy={title,text:'Привлекать состоятельных клиентов и продавать инвестиционные продукты.',skills:['Продажи'],company:'Пример',url:'https://hh.ru/vacancy/123456'};
+const cloud=process.argv.includes('--cloud');
 const wizard=process.argv.includes('--wizard');
 const desktop=await chromium.launch();
 try{
@@ -21,12 +22,13 @@ let server;
 const hh=await desktop.newPage({serviceWorkers:'block'});
 try{
 let created=false,saved='',writes=0;
-const card=(id,name)=>`<section><button>Постоянная работа<br>${name}<br>Уровень дохода</button><button onclick="document.querySelector('#duplicate').hidden=false">⋯</button><a href="/search/vacancy?resume=${id}">Вакансии</a></section>`.replace('⋯','');
+const card=(id,name)=>`<section><a role="button">Постоянная работа<br>${name}<br>Уровень дохода</a><button onclick="document.querySelector('#duplicate').hidden=false">⋯</button><a href="/search/vacancy?resume=${id}&from=resumelist&hhtmFrom=profile">Вакансии</a></section>`.replace('⋯','');
+const others=Array.from({length:15},(_,i)=>card(String(i).padStart(32,'0'),'Профиль '+i)).join('');
 await hh.context().route('**/*',async r=>{
   const u=new URL(r.request().url());
   assert.equal(u.hostname,'hh.ru');
   let body='';
-  if(u.pathname==='/applicant/resumes/')body='<h2>Мои резюме</h2>'+card(original,'Управляющий офисом банка')+(created?card(copy,title):'')+
+  if(u.pathname==='/applicant/resumes/')body=`<nav><a href="/search/vacancy?resume=${original}&hhtmFromLabel=applicant_advice">Совет</a></nav><h4>Мои резюме</h4>`+others+card(original,'Управляющий офисом банка')+(created?card(copy,title):'')+
     `<button hidden id="duplicate" onclick="document.querySelector('main').hidden=false">Дублировать</button><main hidden><button>Укажу профессию</button><input role="combobox" aria-label="Поиск"><button role="option">${title}</button></main>`+(wizard?`<input type="radio" aria-label="${title}" checked><div role="dialog" aria-label="Уточните специальность"><input><div role="treeitem"><label><input type="checkbox">Менеджер по работе с клиентами</label></div><button onclick="this.parentNode.hidden=true;document.querySelector('aside').hidden=false">Сохранить и продолжить</button></div><aside aria-label="Что вам важно в работе?" hidden><button onclick="location.href='/applicant/resumes/success'">Закрыть</button></aside>`:'');
   else if(u.pathname==='/applicant/resumes/success'){created=true;body='Сохранено';}
   else if(u.pathname==='/resume/'+copy)body=`<h1>${title}</h1><section><h2>О себе</h2><button onclick="document.querySelector('form').hidden=false"></button></section><form hidden method="post" action="/save"><textarea name="about">${saved}</textarea><button>Сохранить</button><button type="button">Отменить</button></form>`;
@@ -38,6 +40,9 @@ await hh.context().route('**/*',async r=>{
   await r.fulfill({contentType:'text/html; charset=utf-8',body});
 });
 const transfer=createAssistant(hh);
+const list=await transfer({action:'list'});
+assert.equal(list.rows.length,16);
+assert.deepEqual(list.rows.at(-1),{id:original,title:'Управляющий офисом банка'});
 const p=await browser.newPage(settings);
 p.setDefaultTimeout(12000);p.on('pageerror',err=>console.error(err.message));
 const key='a'.repeat(64);
@@ -45,16 +50,28 @@ const importer=withVacancyImport(origin,handle,async url=>{
   assert.equal(url,vacancy.url);
   return {status:200,data:vacancy};
 });
-server=http.createServer(assistantHandler(origin,key,transfer,importer));
+const serve=assistantHandler(origin,key,transfer,importer);
+server=http.createServer((req,res)=>{
+  if(cloud&&req.url.startsWith('/desktop/vnc.html?'))return res.writeHead(200,{'Content-Type':'text/html'}).end('<h1>Test desktop</h1>');
+  if(cloud&&req.url==='/local-hh'&&req.headers.origin===origin)req.headers.authorization='Bearer '+key;
+  return serve(req,res);
+});
 await new Promise(resolve=>server.listen(3282,'127.0.0.1',resolve));
 assert.equal((await fetch(origin+'/local-hh',{method:'POST'})).status,403);
-await p.goto(origin+'/#hh-agent='+key,{waitUntil:'networkidle'});
+await p.goto(cloud?origin:origin+'/#hh-agent='+key,{waitUntil:'networkidle'});
 await p.getByRole('textbox',{name:'Ссылка на вакансию'}).fill(vacancy.url);
 await p.getByText(title,{exact:true}).waitFor().catch(async e=>{console.error((await p.locator('body').innerText()).slice(0,800));throw e});
-await p.getByText('Текст вакансии',{exact:true}).click();
 await p.getByText(vacancy.text,{exact:true}).waitFor();
 await p.locator('input[type=file]').setInputFiles({name:'resume.txt',mimeType:'text/plain',buffer:Buffer.from('Привлекла 20 клиентов в инвестиционные продукты.\nПроводила переговоры с собственниками бизнеса.')});
 const button=name=>p.getByRole('button',{name,exact:true});
+async function returnFromDesktop(){
+  await p.frameLocator('iframe').getByText('Test desktop').waitFor();
+  await button('← Вернуться в JobMatch').click();
+}
+if(cloud){
+  await button('Открыть hh.ru в JobMatch').click();
+  await returnFromDesktop();
+}
 await button('Загрузить мои резюме').click().catch(async e=>{console.error((await p.locator('body').innerText()).slice(-600));throw e});
 await p.locator('.hh-transfer select').selectOption(original);
 await p.getByRole('checkbox').check();
@@ -81,6 +98,7 @@ assert.equal(saved,await p.locator('.hh-transfer textarea').first().inputValue()
 assert.equal(writes,1);
 assert.ok(saved.includes('\n\n'));
 await button('Заполнить форму на hh.ru').click();
+if(cloud)await returnFromDesktop();
 await p.getByText(/Проверьте резюме и письмо/).waitFor();
 assert.equal(await hh.locator('textarea').inputValue(),await p.locator('.hh-transfer textarea').last().inputValue());
 assert.ok(await hh.getByRole('radio').isChecked());

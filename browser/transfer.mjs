@@ -15,20 +15,26 @@ async function load(p,url) {
   onHH(p);
 }
 async function cards(p) {
-  await load(p,profile);
-  await by(p,'heading','Мои резюме').waitFor({timeout:8000});
-  const links=p.locator('a[href*="search/vacancy?resume="]');
-  await links.first().waitFor({timeout:5000});
+  // The recommendations above the list also contain a resume search link.
+  // Wait for the list itself, without waiting for unrelated page resources.
+  await p.goto(profile,{waitUntil:'commit',timeout:30000});
+  onHH(p);
+  await by(p,'heading','Мои резюме').waitFor({timeout:20000});
+  const links=p.locator('a[href*="search/vacancy?"][href*="resume="][href*="from=resumelist"]:visible');
+  await links.first().waitFor({timeout:12000});
+  onHH(p);
   const rows=[];
   for(const link of await links.all()){
-    const id=new URL(await link.getAttribute('href'),profile).searchParams.get('resume');
+    const target=new URL(await link.getAttribute('href'),profile);
+    if(target.pathname!=='/search/vacancy'||target.searchParams.get('from')!=='resumelist')throw Error('cards');
+    const id=target.searchParams.get('resume');
     if(!id||!/^\w{12,80}$/.test(id)) continue;
-    const card=link.locator('xpath=ancestor::*[count(.//button)>=2 and count(.//a[contains(@href,"search/vacancy?resume=")])=1][1]');
+    const card=link.locator('xpath=ancestor::*[count(.//*[self::button or @role="button"])>=2 and count(.//a[contains(@href,"from=resumelist")])=1][1]');
     const name=await card.getByRole('button').first().innerText({timeout:2000});
     const lines=name.split('\n').map(clean).filter(Boolean);
     if(lines.length>=2)rows.push({id,title:lines[1],card});
   }
-  if(rows.length!==await links.count()||!rows.length)throw Error('cards');
+  if(new Set(rows.map(row=>row.id)).size!==rows.length||rows.length!==await links.count()||!rows.length)throw Error('cards');
   return rows;
 }
 const publicList=rows=>rows.map(({id,title})=>({id,title}));
@@ -51,7 +57,13 @@ export function createAssistant(p){
   return async data=>{
     p.setDefaultTimeout(5500);
     if(data.action==='list'){
-      listed=publicList(await cards(p));
+      listed=[];
+      try {
+        listed=publicList(await cards(p));
+      } catch(error) {
+        if(error.message==='login')return paused('Войдите на hh.ru в окне помощника и повторите загрузку.');
+        return paused('Помощник не смог прочитать карточки в разделе «Мои резюме». Повторите загрузку, когда список появится на hh.ru.');
+      }
       return {state:'list',rows:listed};
     }
     if(data.action==='start'){

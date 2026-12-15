@@ -1,0 +1,23 @@
+services:
+  jobmatch:
+    image: jobmatch:runtime
+    init: true
+    restart: unless-stopped
+    shm_size: 256mb
+    mem_limit: 920m
+    memswap_limit: 1150m
+    cpus: 1.15
+    pids_limit: 320
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      JOBMATCH_ORIGIN: "${JOBMATCH_ORIGIN:?Set JOBMATCH_ORIGIN}"
+    volumes:
+      - ./app:/srv/jobmatch:ro
+      - ./access:/run/secrets/access:ro
+    ports:
+      - "127.0.0.1:3290:3210"
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"
