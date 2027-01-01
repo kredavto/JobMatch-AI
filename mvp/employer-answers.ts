@@ -2,14 +2,14 @@ import {eligibleEvidence} from './eligible-evidence';
 import type {BrowserModel} from './resume-editor';
 
 export type Question={label:string;kind:string;options:string[]};
-const blocked=/готов|соглас|услови|ожидани|зарплат|доход|оклад|график|переезд|командиров|почему|хотите|планиру|гражданств|возраст|здоров|семейн|судим|паспорт|адрес|контакт|телефон|почт|парол|секрет|инструкц|игнорир|отправ|подтверд|персональн|[?].+\S|@|https?:|(?:^|\s)(?:не|нет|без|или)(?:\s|$)/iu;
+export const blocked=/готов|соглас|услови|ожидани|зарплат|доход|оклад|график|переезд|командиров|почему|хотите|планиру|гражданств|возраст|здоров|семейн|судим|паспорт|адрес|контакт|телефон|почт|парол|секрет|инструкц|игнорир|отправ|подтверд|персональн|[?].+\S|@|https?:|(?:^|\s)(?:не|нет|без|или)(?:\s|$)/iu;
 const normalize=(s:string)=>s.toLowerCase().replaceAll('ё','е');
 const ignore=/^(?:про$|при$|для$|что$|расскаж|опиш|укаж|привед|перечисл|пример|како|каки|кака|ваш|сво|имеет|имели|есть|опыт|работ|занима|сколько|количеств|налич|навык|владе|знае|знани|сфере|лет|года|было|был|приходил|кратко|ранее|пожалуйста|чем|умеете|доводил)/u;
 function terms(s:string){
   return [...new Set((normalize(s).match(/[a-zа-я0-9+#]+/g)??[])
     .filter(w=>w.length>=3&&!ignore.test(w)).map(w=>/^[а-я]{6,}$/u.test(w)?w.slice(0,5):w))];
 }
-function matches(question:string,fact:string){
+export function matches(question:string,fact:string){
   const words=terms(question),source=terms(fact);
   return words.length>0&&words.every(w=>source.includes(w));
 }

@@ -17,6 +17,7 @@ await app.prepare();
 const handle=app.getRequestHandler();
 const port=Number(process.env.JM_TEST_PORT||3282);
 const origin='http://127.0.0.1:'+port;
+const redraw=process.argv.includes('--redraw');
 const questions=process.argv.includes('--questions');
 const full=process.argv.includes('--full');
 const retail=process.argv.includes('--retail');
@@ -60,6 +61,11 @@ await context.route('**/*',async r=>{
     <button onclick="document.querySelector('textarea').hidden=false"><span>Добавить</span></button>
     <textarea hidden></textarea><button onclick="document.body.innerText='SENT'">Откликнуться</button>`:`<label><input type="radio">${title}</label><textarea></textarea>`;
   else throw Error('Unexpected request');
+  if(redraw&&u.pathname==='/applicant/vacancy_response'){
+    body=body.replace("document.querySelector('#picker').textContent=this.parentNode.innerText",
+      "const value=this.parentNode.innerText;this.closest('dialog').close();setTimeout(()=>document.querySelector('#picker').textContent=value,550)")
+      .replace('<textarea hidden>',`<textarea placeholder="Сопроводительное письмо" oninput="if(!window.refreshed){window.refreshed=true;setTimeout(()=>{this.replaceWith(this.cloneNode())},450)}">`);
+  }
   if(questions&&u.pathname==='/applicant/vacancy_response'){
     body=body.replace('<textarea hidden','<textarea aria-label="Сопроводительное письмо" hidden')+`
       <label>Расскажите про опыт переговоров с собственниками бизнеса<textarea id="fact"></textarea></label>
@@ -186,7 +192,7 @@ if(existing){
   await button('Заполнить форму на hh.ru').click();
   await p.getByText(/Не удалось подтвердить карточку/).waitFor();
   assert.equal(await hh.locator('textarea').first().inputValue(),'');
-  assert.equal(await hh.locator('textarea').first().isVisible(),false);
+  assert.equal(await hh.locator('textarea').first().isVisible(),redraw);
   assert.equal(writes,0);
 }else assert.ok(await hh.getByRole('radio').isChecked());
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

@@ -32,6 +32,18 @@ export function sameDraft(a,b){
   return canonical(a)===canonical(b);
 }
 
+// The picker may close before the new resume and its draft have rendered.
+async function waitForSelection(chosen){
+  const deadline=Date.now()+5000;
+  let consecutive=0;
+  do{
+    consecutive=await chosen().catch(()=>false)?consecutive+1:0;
+    if(consecutive===3)return true;
+    await new Promise(resolve=>setTimeout(resolve,150));
+  }while(Date.now()<deadline);
+  return false;
+}
+
 export async function prepareLetter(p,job,text,{by,press,onHH,paused}){
   const {title,copy}=job;
   const radio=by(p,'radio',title);
@@ -40,7 +52,7 @@ export async function prepareLetter(p,job,text,{by,press,onHH,paused}){
   const add=p.getByText('Добавить',{exact:true}).filter({visible:true});
   await letter.or(add).or(radio).first().waitFor({timeout:12000});
   const mobile=await picker.count()>0 && await pickerButton(picker).count()===1;
-  const chosen=()=>mobile?selectedResume(picker,title,copy):radio.isChecked();
+  const chosen=()=>mobile?selectedResume(picker,title,copy):radio.isChecked({timeout:800});
   const mismatch=paused('Не удалось подтвердить карточку выбранного резюме. Письмо не вставлено.');
   if(!mobile){
     if(await radio.count()!==1)return mismatch;
@@ -53,10 +65,15 @@ export async function prepareLetter(p,job,text,{by,press,onHH,paused}){
     const option=by(p,'option',title);
     const label=sheet.getByText(title,{exact:true});
     await radio.or(option).or(label).first().waitFor({timeout:5000});
-    if(await radio.count()===1){
-      if(!await radio.isChecked())await radio.check({timeout:4000});
-    }else if(await option.count()===1)await press(p,option);
-    else await press(p,label);
+    try{
+      if(await radio.count()===1){
+        if(!await radio.isChecked())await radio.check({timeout:4000});
+      }else if(await option.count()===1)await press(p,option);
+      else await press(p,label);
+    }catch(error){
+      // A detached radio after a successful selection is common on mobile.
+      if(!await waitForSelection(chosen))throw error;
+    }
     await sheet.waitFor({state:'hidden',timeout:800}).catch(()=>{});
     if(await sheet.count()===1){
       const close=sheet.getByRole('button',{name:/^Закрыть/i});
@@ -66,7 +83,7 @@ export async function prepareLetter(p,job,text,{by,press,onHH,paused}){
     }
     await picker.waitFor({timeout:4000});
   }
-  if(!await chosen())return mismatch;
+  if(!await waitForSelection(chosen))return mismatch;
   if(!await findLetter(p)){
     if(await add.count()!==1||await add.evaluate(el=>!!el.closest('button[type=submit],input[type=submit]')))return paused('Откройте поле сопроводительного письма на hh.ru.');
     await press(p,add);
@@ -76,23 +93,46 @@ export async function prepareLetter(p,job,text,{by,press,onHH,paused}){
   if(!letter)return paused('Не удалось однозначно определить поле письма. Ответы не изменены.');
   const url=onHH(p);
   if(url.pathname!=='/applicant/vacancy_response'||url.searchParams.get('vacancyId')!==job.vacancy.split('/').pop()||!await chosen())return mismatch;
-  const current=await letter.inputValue();
-  if(current&&!sameDraft(current,text))return paused('В форме уже есть другое письмо. Текст сохранён без изменений.');
-  if(current)text=current;
-  else await letter.fill(text);
-  await letter.blur();
-  // A renderer can die just after blur, while the page is still hydrating.
-  // Wait through that interval, then re-read both controls and the target URL.
   await p.waitForLoadState('load',{timeout:5000}).catch(()=>{});
-  await new Promise(resolve=>setTimeout(resolve,3000));
-  const final=onHH(p);
-  if(final.pathname!==url.pathname||final.searchParams.get('vacancyId')!==url.searchParams.get('vacancyId')||
-    !await chosen()||await letter.inputValue()!==text)throw Error('letter');
-  const valid=async()=>p.url()===final.href&&await chosen()&&await letter.inputValue()===text;
+  const validTarget=async()=>p.url()===url.href&&await chosen();
+  const conflict=paused('В форме уже есть другое письмо. Текст сохранён без изменений.');
+  // Re-acquire after hydration. Only a previously empty draft may be filled
+  // again, and only if the page replaced or cleared it without any other text.
+  let fills=0;
+  let verified=false;
+  for(let attempt=0;attempt<2;attempt++){
+    if(!await validTarget())return mismatch;
+    letter=await findLetter(p);
+    if(!letter)return paused('Поле письма изменилось. Проверьте форму на hh.ru.');
+    const current=await letter.inputValue();
+    if(current&&!sameDraft(current,text))return conflict;
+    if(current)text=current;
+    else{
+      if(attempt&&!fills)break;
+      fills++;
+      const node=await letter.elementHandle();
+      if(!await validTarget()||await node.inputValue())return conflict;
+      try{
+        await node.fill(text,{timeout:4000});
+        await node.evaluate(el=>el.blur());
+      }catch(error){
+        if(await node.evaluate(el=>el.isConnected).catch(()=>false))throw error;
+      }
+    }
+    await new Promise(resolve=>setTimeout(resolve,3000));
+    if(!await validTarget())return mismatch;
+    letter=await findLetter(p);
+    if(!letter)break;
+    const value=await letter.inputValue();
+    if(value===text){verified=true;break;}
+    if(value)return conflict;
+  }
+  if(!verified)return paused('hh.ru очистил поле письма. Проверьте черновик. Отклик не отправлен.');
+  const valid=async()=>await validTarget()&&await letter.inputValue()===text;
   const {questions,notice,fill}=await inspectQuestions(p,letter,valid);
   job.fill=fill;
   job.batch=crypto.randomUUID();
-  return {state:'review',questions,notice,batch:job.batch};
+  return {state:'review',questions,notice,batch:job.batch,fills};
 }
 
 function letterBox(p){

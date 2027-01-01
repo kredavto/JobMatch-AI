@@ -1,3 +1,4 @@
+import {letterRequest} from './letter-request';
 import {vacancyProfile} from './vacancy-profile';
 import {requirements} from './vacancy-relevance';
 import {rewriteProse} from './resume-prose';
@@ -14,7 +15,7 @@ export type BrowserModel = {
   create(options: {signal: AbortSignal}): Promise<ModelSession>;
 };
 
-export type EditedResume = ReturnType<typeof adaptResume> & {profile?: string; editor?: 'browser-ai' | 'local'};
+export type EditedResume = ReturnType<typeof adaptResume> & {profile?: string; request?:{question:string;answer:string;engine?:string}; editor?: 'browser-ai' | 'local'};
 
 const stockPhrase = /^(?:ответственн(?:ость|ый|ая)|коммуникабельн(?:ость|ый|ая)|стрессоустойчив(?:ость|ый|ая)|легко обучаюсь|быстро обучаюсь|умею работать в команде|нацелен[а]? на результат|ориентирован[а]? на результат|готов[а]? к новым вызовам)[.!]?$/iu;
 
@@ -89,6 +90,11 @@ export async function editResume(
   model = (globalThis as typeof globalThis & {LanguageModel?: BrowserModel}).LanguageModel,
 ): Promise<EditedResume> {
   const result = adaptResume(resume, vacancy);
+  const request=await letterRequest(resume,vacancy.text,signal);
+  if(request?.answer){
+    const paragraphs=result.coverLetter.split('\n\n');
+    result.coverLetter=[...paragraphs.slice(0,2),request.answer,paragraphs.at(-1)].join('\n\n');
+  }
   const original = result.text.slice(result.title.length).trim();
   const ranked = rankResumeFacts([...eligibleEvidence(resume)], result.matchedSkills, vacancy);
   // Only fully sourced outcomes can be promoted to the opening. The full body
@@ -104,7 +110,7 @@ export async function editResume(
   const rest = hook && (body === hook || body.startsWith(hook + '\n'))
     ? body.slice(hook.length).trim() : body;
   return {
-    ...result,
+    ...result,request,
     profile: vacancyProfile(ranked,vacancy,hook),
     adaptationNote: body !== original ? 'Текст отредактирован на устройстве. Проверьте формулировки перед отправкой.' : opening ? 'В начало вынесен опыт по вакансии.' : result.adaptationNote,
     text: [result.title, opening, rest].filter(Boolean).join('\n\n'),
