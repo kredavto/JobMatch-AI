@@ -12,7 +12,7 @@ await app.prepare();
 const handle=app.getRequestHandler();
 const origin='http://127.0.0.1:3282';
 const branch=process.argv.includes('--branch');
-const original='a'.repeat(32),copy='b'.repeat(32),title=branch?'Управляющий дополнительным офисом Банка':'Директор по работе с ВИП-клиентами';
+const original='a'.repeat(32),copy='b'.repeat(32),title=branch?'Руководитель дополнительного офиса':'Директор по работе с ВИП-клиентами';
 const vacancy={title,text:'Привлекать состоятельных клиентов и продавать инвестиционные продукты.',skills:['Продажи'],company:'Пример',url:'https://hh.ru/vacancy/123456'};
 const cloud=process.argv.includes('--cloud');
 const existing=process.argv.includes('--existing');
@@ -52,7 +52,8 @@ await context.route('**/*',async r=>{
     <textarea hidden></textarea><button onclick="document.body.innerText='SENT'">Откликнуться</button>`:`<label><input type="radio">${title}</label><textarea></textarea>`;
   else throw Error('Unexpected request');
   if(branch)body=body.replace(`<button>Укажу профессию</button><input role="combobox" aria-label="Поиск"><button role="option">${title}</button>`,
-    `<div onclick="this.nextElementSibling.hidden=false">Укажу профессию</div><input hidden placeholder="Поиск"><div onclick="document.querySelector('[role=dialog]').hidden=false">${title}</div>`)
+    `<div onclick="this.nextElementSibling.hidden=false">Укажу профессию →</div><input hidden placeholder="Поиск"><div onclick="document.querySelector('[role=dialog]').hidden=false">${title}</div>`)
+    .replace('<textarea name="about">','<input type="text" placeholder="Поиск"><textarea aria-hidden="true" readonly></textarea><textarea name="about">')
     .replace('role="dialog"','role="dialog" hidden')
     .replace('Менеджер по работе с клиентами','Руководитель филиала')
     .replace('>Закрыть</button>', '>Сохранить и продолжить</button>')
@@ -66,7 +67,7 @@ const list=await transfer({action:'list'});
 assert.equal(list.rows.length,16);
 assert.deepEqual(list.rows.at(-1),{id:original,title:'Управляющий офисом банка'});
 const p=await browser.newPage(settings);
-p.setDefaultTimeout(12000);p.on('pageerror',err=>console.error(err.message));
+p.setDefaultTimeout(20000);p.on('pageerror',err=>console.error(err.message));
 const key='a'.repeat(64);
 const importer=withVacancyImport(origin,handle,async url=>{
   assert.equal(url,vacancy.url);

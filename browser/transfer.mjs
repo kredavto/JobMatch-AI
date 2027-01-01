@@ -62,36 +62,55 @@ async function cards(p) {
 const publicList=rows=>rows.map(({id,title})=>({id,title}));
 const paused=message=>({state:'paused',message});
 const same=(a,b)=>a.id===b.id&&a.title===b.title;
-const field=p=>p.locator('textarea:visible,[contenteditable="true"]:visible').or(p.getByRole('textbox')).filter({visible:true});
+const field=p=>p.locator('textarea:visible:not([readonly]):not([disabled]):not([aria-hidden=true]),[contenteditable=true]:visible');
 const value=locator=>locator.evaluate(el=>'value' in el?el.value:el.innerText);
-async function openAbout(p,id,title){
+async function openAbout(p,id,title,job){
+  job.step='заголовок копии';
   await by(p,'heading',title).waitFor({timeout:15000});
   if(onHH(p).pathname!=='/resume/'+id)throw Error('target');
-  const heading=p.getByText('О себе',{exact:true}).filter({visible:true});
-  await heading.waitFor({timeout:12000});
-  const section=heading.locator('xpath=ancestor::*[.//button or .//*[@role="button"] or .//a][1]');
+  job.step='раздел «О себе»';
+  const heading=visibleText(p,'О себе');
+  await heading.first().waitFor({timeout:12000});
+  const section=heading.first().locator('xpath=ancestor::*[.//button or .//*[@role="button"] or .//a][1]');
   const edit=section.getByText(/^(Посмотреть вс[её]|Редактировать|Изменить|Добавить)$/i).filter({visible:true});
   const blank=section.getByRole('button',{name:'',exact:true});
   if(onHH(p).pathname!=='/resume/'+id)throw Error('target');
   await press(p,await edit.count()===1?edit:blank);
-  await field(p).waitFor({timeout:12000});
-  await heading.waitFor();
+  job.step='поле ввода';
+  await field(p).waitFor({timeout:15000});
+  job.step='заголовок редактора';
+  await heading.first().waitFor();
+  job.step='кнопка сохранения';
+  await by(p,'button','Сохранить').waitFor();
+  job.step='адрес редактора';
   const path=onHH(p).pathname;
   if(path!=='/resume/'+id&&!path.startsWith('/resume/edit/'))throw Error('editor');
 }
 
 const visibleText=(p,text)=>p.getByText(text,{exact:true}).filter({visible:true});
-async function chooseProfession(p,title){
-  const specify=visibleText(p,'Укажу профессию');
-  await specify.waitFor({timeout:15000});
-  await press(p,specify);
-  const search=p.getByPlaceholder(/Поиск/i).or(by(p,'combobox','Поиск')).or(p.locator('input[type="search"]')).filter({visible:true});
-  await search.waitFor({timeout:8000});
+const published=p=>p.getByText(/резюме опубликовано/i).filter({visible:true}).first();
+const professionPrompt=p=>p.getByText(/укажу\s+профессию/i).filter({visible:true}).first();
+const professionSearch=p=>p.locator('input:visible:not([readonly]):not([disabled])').and(
+  p.getByPlaceholder(/Поиск/i).or(by(p,'combobox','Поиск')).or(p.locator('input[type="search"],input:focus')));
+async function chooseProfession(p,job){
+  const specify=professionPrompt(p);
+  const search=professionSearch(p);
+  if(job.step!=='search'){
+    job.step='profession';
+    await specify.waitFor({timeout:25000});
+    await press(p,specify);
+    job.step='search';
+  }
+  await search.first().waitFor({timeout:12000});
   onHH(p);
-  await search.fill(title);
-  const choice=visibleText(p,title);
-  await choice.waitFor({timeout:10000});
+  const input=await search.count()===1?search:search.and(p.locator(':focus'));
+  await input.fill(job.title);
+  if(await input.inputValue()!==job.title)throw Error('search');
+  job.step='suggestion';
+  const choice=visibleText(p,job.title).last();
+  await choice.waitFor({timeout:12000});
   await press(p,choice);
+  job.step='specialty';
 }
 function specialtyModal(p){
   const label=visibleText(p,'Уточните специальность');
@@ -101,6 +120,11 @@ const searchField=modal=>modal.locator('input:not([type]),input[type=text],input
 async function specialties(p,modal,query){
   await searchField(modal).fill(query);
   const choices=modal.getByRole('checkbox');
+  if(query==='филиал'){
+    const branch=visibleText(modal,'Руководитель филиала');
+    if(await branch.waitFor({timeout:5000}).then(()=>true,()=>false)
+       && await choices.count()<=1)return ['Руководитель филиала'];
+  }
   await choices.first().waitFor({timeout:4500}).catch(()=>{});
   const names=await choices.evaluateAll(items=>items.map(el=>el.getAttribute('aria-label')||el.labels?.[0]?.innerText||el.closest('label,[role=treeitem]')?.innerText||el.innerText||el.parentElement.innerText));
   const options=names.concat(await modal.getByRole('treeitem').allInnerTexts()).map(clean).filter(Boolean);
@@ -108,8 +132,10 @@ async function specialties(p,modal,query){
 }
 async function confirmSpecialty(p,modal,name,title){
   const choice=by(modal,'checkbox',name);
-  if(await choice.count()===1){
-    if(!await choice.isChecked())await choice.check();
+  if(await choice.count()===1&&await choice.isVisible()){
+    if(!await choice.isChecked())await choice.check({timeout:2000}).catch(async()=>{
+      if(!await choice.isChecked())await press(p,visibleText(modal,name));
+    });
     if(!await choice.isChecked())throw Error('choice');
   }else{
     const label=visibleText(modal,name);
@@ -127,7 +153,10 @@ async function confirmSpecialty(p,modal,name,title){
     if(await next.count()===1)await press(p,next);
     else await press(p,by(preferences,'button','Закрыть'));
   }
-  await p.waitForURL(u=>u.pathname.startsWith('/applicant/resumes/success')||u.pathname.startsWith('/resume/'),{timeout:18000});
+  await Promise.any([
+    published(p).waitFor({timeout:20000}),
+    p.waitForURL(u=>u.pathname.startsWith('/applicant/resumes/success')||/^\/resume\/\w{12,80}$/.test(u.pathname),{timeout:20000})
+  ]);
   onHH(p);
 }
 
@@ -176,13 +205,25 @@ export function createAssistant(p,state={}){
       attempts.add(title);
       state.job=job={source:{id,title:source.title},title,about,vacancy,old:publicList(rows),stage:'creating'};
       await press(p,duplicate);
-      try {
-        await chooseProfession(p,title);
-      } catch {
-        return paused('Проверьте мастер дублирования в браузере помощника. Завершите создание копии с указанным названием и откройте её.');
+      job.step='profession';
+    }
+    if(!job || job.title!==data.title || job.vacancy!==data.vacancy || job.source.id!==data.id || job.about!==data.about)throw Error();
+    const {title,about}=job;
+    const resumeWizard=data.action==='verify'&&job.stage==='creating'&&!job.copy&&
+      ((job.step==='profession'&&await professionPrompt(p).isVisible())||await specialtyModal(p).isVisible()||
+       (['search','suggestion'].includes(job.step)&&await professionSearch(p).first().isVisible()));
+    if(data.action==='start'||resumeWizard){
+      if(!resumeWizard||!await specialtyModal(p).isVisible()){
+        if(resumeWizard)job.step=await professionPrompt(p).isVisible()?'profession':'search';
+        try {
+          await chooseProfession(p,job);
+        } catch {
+          const label={profession:'выбор профессии',search:'поле поиска',suggestion:'название должности'};
+          return paused('Мастер hh.ru — '+label[job.step]+'. Проверьте экран и продолжите проверку той же копии.');
+        }
       }
       const modal=specialtyModal(p);
-      if(await searchField(modal).waitFor({timeout:4500}).then(()=>true,()=>false)){
+      if(await searchField(modal).waitFor({timeout:6500}).then(()=>true,()=>false)){
         // Only preselect the unambiguous branch-management category. Other roles stay interactive.
         if(/^(управляющий|директор|руководитель) (дополнительн(ого|ым) офис(а|ом)|филиал(а|ом))( банка)?$/iu.test(title)){
           job.choices=await specialties(p,modal,'филиал');
@@ -193,8 +234,6 @@ export function createAssistant(p,state={}){
       }
       if(data.action==='start')return paused('В браузере помощника выберите специальность, подтвердите создание дубликата и откройте его карточку. Затем продолжите здесь.');
     }
-    if(!job || job.title!==data.title || job.vacancy!==data.vacancy || job.source.id!==data.id || job.about!==data.about)throw Error();
-    const {title,about}=job;
     let automatic=false;
     if(job.stage==='creating' && (data.action==='search'||data.action==='specialize')){
       onHH(p);
@@ -212,20 +251,26 @@ export function createAssistant(p,state={}){
     if((automatic||data.action==='verify') && job.stage==='creating'){
       const u=onHH(p);
       let id=u.pathname.match(/^\/resume\/(\w{12,80})$/)?.[1];
-      if(!automatic&&u.pathname.startsWith('/applicant/resumes/success'))automatic=true;
+      if(!automatic&&(job.copy||u.pathname.startsWith('/applicant/resumes/success')||await published(p).isVisible()))automatic=true;
       if(!automatic && (!id || job.old.some(row=>row.id===id) || !await by(p,'heading',title).isVisible()))
         return paused('Откройте новую карточку с точным названием. Существующие резюме не изменены.');
       // Verify ownership against the signed-in list, never a public resume link.
       const rows=await cards(p);
-      if(automatic)id=rows.find(r=>r.title===title&&!job.old.some(o=>o.id===r.id))?.id;
+      if(automatic)id=job.copy||rows.find(r=>r.title===title&&!job.old.some(o=>o.id===r.id))?.id;
       if(!id||!rows.some(r=>same(r,job.source))||rows.filter(r=>!job.old.some(o=>o.id===r.id)).length!==1
         || !rows.some(r=>r.id===id&&r.title===title))throw Error();
       job.url=onHH(p).origin+'/resume/'+id;
       job.copy=id;
       await load(p,job.url);
-      await openAbout(p,id,title);
-      await field(p).fill(about);
-      if((await value(field(p))).trim()!==about.trim())throw Error('input');
+      try{
+        await openAbout(p,id,title,job);
+      }catch{
+        return paused('Проверка копии остановлена на шаге «'+job.step+'». Повторите проверку копии.');
+      }
+      const editor=field(p);
+      await editor.fill(about);
+      await editor.blur();
+      if((await value(editor)).trim()!==about.trim())throw Error('input');
       job.stage='checking';
       await press(p,by(p,'button','Сохранить'));
       // A slow mobile save can leave the spinner in place despite a committed change.
@@ -233,7 +278,7 @@ export function createAssistant(p,state={}){
     }
     if((automatic||data.action==='verify') && job.stage==='checking'){
       await load(p,job.url);
-      await openAbout(p,job.copy,title);
+      await openAbout(p,job.copy,title,job);
       if((await value(field(p))).trim()!==about.trim())return paused('Текст не совпал после перезагрузки. Проверьте копию вручную. Повторной записи не будет.');
       const cancel=by(p,'button','Отменить');
       if(await cancel.isVisible())await press(p,cancel);
