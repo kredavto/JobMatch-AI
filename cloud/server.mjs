@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import next from 'next';
 import {chromium} from 'playwright';
 import {assistantHandler} from '../browser/handler.mjs';
-import {createAssistant} from '../browser/transfer.mjs';
+import {createSession} from './session.mjs';
 import {withVacancyImport} from '../browser/vacancy.mjs';
 
 const origin=process.env.JOBMATCH_ORIGIN;
@@ -19,22 +19,19 @@ function allowed(req){
 }
 const app=next({dev:false});
 await app.prepare();
-const browser=await chromium.launch({executablePath:process.env.JOBMATCH_CHROMIUM,headless:false,args:['--kiosk','--window-position=0,0','--window-size=480,860','--disable-session-crashed-bubble']});
+const browser=await chromium.launch({executablePath:process.env.JOBMATCH_CHROMIUM,headless:false,args:['--kiosk','--disable-back-forward-cache','--disable-gpu','--window-position=0,0','--window-size=480,860','--disable-session-crashed-bubble']});
 browser.on('disconnected',()=>process.exit(1));
 let transfer,context;
 async function reset(){
   if(context)await context.close();
   context=await browser.newContext({viewport:null,acceptDownloads:false,serviceWorkers:'block',locale:'ru-RU'});
-  const page=await context.newPage();
-  context.on('page',popup=>void popup.close().catch(()=>{}));
   await context.route('**/*',route=>{
     const dest=new URL(route.request().url());
-    const hosts=route.request().isNavigationRequest() && route.request().frame()===page.mainFrame()
+    const hosts=route.request().isNavigationRequest() && !route.request().frame().parentFrame()
       ? /(^|\.)hh\.ru$/ : /(^|\.)(hh\.ru|hhcdn\.ru|hhcdn\.net|hhtm\.ru)$/;
-    return dest.protocol==='https:'&&hosts.test(dest.hostname)&&!dest.port ? route.continue() : route.abort();
+    return route.request().resourceType()!=='media'&&dest.protocol==='https:'&&hosts.test(dest.hostname)&&!dest.port ? route.continue() : route.abort();
   });
-  transfer=createAssistant(page);
-  await page.goto('https://hh.ru/applicant/resumes/',{waitUntil:'commit'}).catch(()=>{});
+  transfer=await createSession(context);
 }
 await reset();
 const token=randomBytes(32).toString('hex');

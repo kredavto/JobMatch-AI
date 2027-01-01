@@ -1,6 +1,7 @@
 // Run against the local production build. HH requests are intercepted in memory.
 import {chromium,webkit,devices} from 'playwright';
 import assert from 'node:assert/strict';
+import {createSession} from '../cloud/session.mjs';
 import {createAssistant} from './transfer.mjs';
 import next from 'next';
 import http from 'node:http';
@@ -10,22 +11,24 @@ const app=next({dev:false});
 await app.prepare();
 const handle=app.getRequestHandler();
 const origin='http://127.0.0.1:3282';
-const original='a'.repeat(32),copy='b'.repeat(32),title='Директор по работе с ВИП-клиентами';
+const branch=process.argv.includes('--branch');
+const original='a'.repeat(32),copy='b'.repeat(32),title=branch?'Управляющий дополнительным офисом Банка':'Директор по работе с ВИП-клиентами';
 const vacancy={title,text:'Привлекать состоятельных клиентов и продавать инвестиционные продукты.',skills:['Продажи'],company:'Пример',url:'https://hh.ru/vacancy/123456'};
 const cloud=process.argv.includes('--cloud');
 const existing=process.argv.includes('--existing');
-const wizard=process.argv.includes('--wizard');
+const wizard=branch||process.argv.includes('--wizard');
 const desktop=await chromium.launch();
 try{
 for(const [name,engine,settings] of [['Desktop',chromium,{}],['Android emulation',chromium,devices['Pixel 7']],['iOS emulation',webkit,devices['iPhone 13']]]){
 const browser=await engine.launch();
 let server;
-const hh=await desktop.newPage({serviceWorkers:'block'});
+const context=await desktop.newContext({serviceWorkers:'block'});
+let hh;
 try{
 let created=existing,saved='',writes=0,wrongId=false;
 const card=(id,name)=>`<section><a role="button">Постоянная работа<br>${name}<br>Уровень дохода</a><button onclick="document.querySelector('#duplicate').hidden=false">⋯</button><a href="/search/vacancy?resume=${id}&from=resumelist&hhtmFrom=profile">Вакансии</a></section>`.replace('⋯','');
 const others=Array.from({length:existing?14:15},(_,i)=>card(String(i).padStart(32,'0'),'Профиль '+i)).join('');
-await hh.context().route('**/*',async r=>{
+await context.route('**/*',async r=>{
   const u=new URL(r.request().url());
   assert.equal(u.hostname,'hh.ru');
   let body='';
@@ -48,9 +51,17 @@ await hh.context().route('**/*',async r=>{
     <button onclick="document.querySelector('textarea').hidden=false"><span>Добавить</span></button>
     <textarea hidden></textarea><button onclick="document.body.innerText='SENT'">Откликнуться</button>`:`<label><input type="radio">${title}</label><textarea></textarea>`;
   else throw Error('Unexpected request');
+  if(branch)body=body.replace(`<button>Укажу профессию</button><input role="combobox" aria-label="Поиск"><button role="option">${title}</button>`,
+    `<div onclick="this.nextElementSibling.hidden=false">Укажу профессию</div><input hidden placeholder="Поиск"><div onclick="document.querySelector('[role=dialog]').hidden=false">${title}</div>`)
+    .replace('role="dialog"','role="dialog" hidden')
+    .replace('Менеджер по работе с клиентами','Руководитель филиала')
+    .replace('>Закрыть</button>', '>Сохранить и продолжить</button>')
+    .replace('hidden=false"></button></section>', 'hidden=false">Посмотреть всё</button></section>')
+    .replace('<button type="button">Отменить</button>','');
   await r.fulfill({contentType:'text/html; charset=utf-8',body});
 });
-const transfer=createAssistant(hh);
+const transfer=branch?await createSession(context):createAssistant(await context.newPage());
+[hh]=context.pages();
 const list=await transfer({action:'list'});
 assert.equal(list.rows.length,16);
 assert.deepEqual(list.rows.at(-1),{id:original,title:'Управляющий офисом банка'});
@@ -91,12 +102,12 @@ if(existing){
 }else{
 await p.getByRole('checkbox').check();
 await button('Создать дубликат на hh.ru').click();
-if(wizard){
+if(wizard&&!branch){
   await p.getByPlaceholder('Например, работа с клиентами').fill('работе с клиентами');
   await button('Найти специальность').click();
   assert.equal(await button('Отправить отклик').count(),0);
   await button('Менеджер по работе с клиентами').click();
-}else{
+}else if(!branch){
 await p.getByText(/В браузере помощника выберите/).waitFor();
 assert.equal(await hh.getByRole('combobox').inputValue(),title);
 assert.equal(await button('Отправить отклик').count(),0);
@@ -113,9 +124,16 @@ assert.equal(saved,await p.locator('.hh-transfer textarea').first().inputValue()
 assert.equal(writes,1);
 assert.ok(saved.includes('Привлекла 20 клиентов'));
 }
+if(branch)hh.emit('crash');
 await button('Заполнить форму на hh.ru').click();
 if(cloud)await returnFromDesktop();
 await p.getByText(/Проверьте резюме и письмо/).waitFor();
+if(branch){
+  assert.ok(hh.isClosed());
+  assert.equal(context.pages().length,1);
+  [hh]=context.pages();
+  assert.equal(writes,1);
+}
 assert.equal(await hh.locator('textarea').inputValue(),await p.locator('.hh-transfer textarea').last().inputValue());
 if(existing){
   assert.equal(writes,0);
@@ -133,6 +151,6 @@ if(existing){
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 console.log(name,'PASS');
 } catch(error){console.error(name,error);process.exitCode=1;}
-finally{await hh.close();await browser.close();server?.closeAllConnections();server?.close();}
+finally{await context.close();await browser.close();server?.closeAllConnections();server?.close();}
 }
 }finally{await desktop.close();await app.close();}
