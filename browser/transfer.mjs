@@ -98,7 +98,13 @@ async function chooseProfession(p,job){
   if(job.step!=='search'){
     job.step='profession';
     await specify.waitFor({timeout:25000});
+    await p.waitForLoadState('load',{timeout:6000}).catch(()=>{});
     await press(p,specify);
+    // On slow connections the first paint precedes the wizard event handlers.
+    if(!await search.first().waitFor({timeout:3500}).then(()=>true,()=>false)
+       && await specify.isVisible()&&!await visibleText(p,'Профессия').count()){
+      await press(p,specify);
+    }
     job.step='search';
   }
   await search.first().waitFor({timeout:12000});
@@ -210,11 +216,11 @@ export function createAssistant(p,state={}){
     if(!job || job.title!==data.title || job.vacancy!==data.vacancy || job.source.id!==data.id || job.about!==data.about)throw Error();
     const {title,about}=job;
     const resumeWizard=data.action==='verify'&&job.stage==='creating'&&!job.copy&&
-      ((job.step==='profession'&&await professionPrompt(p).isVisible())||await specialtyModal(p).isVisible()||
+      ((['profession','search'].includes(job.step)&&await professionPrompt(p).isVisible())||await specialtyModal(p).isVisible()||
        (['search','suggestion'].includes(job.step)&&await professionSearch(p).first().isVisible()));
     if(data.action==='start'||resumeWizard){
       if(!resumeWizard||!await specialtyModal(p).isVisible()){
-        if(resumeWizard)job.step=await professionPrompt(p).isVisible()?'profession':'search';
+        if(resumeWizard)job.step=await professionSearch(p).first().isVisible()?'search':'profession';
         try {
           await chooseProfession(p,job);
         } catch {

@@ -52,7 +52,7 @@ await context.route('**/*',async r=>{
     <textarea hidden></textarea><button onclick="document.body.innerText='SENT'">Откликнуться</button>`:`<label><input type="radio">${title}</label><textarea></textarea>`;
   else throw Error('Unexpected request');
   if(branch)body=body.replace(`<button>Укажу профессию</button><input role="combobox" aria-label="Поиск"><button role="option">${title}</button>`,
-    `<div onclick="this.nextElementSibling.hidden=false">Укажу профессию →</div><input hidden placeholder="Поиск"><div onclick="document.querySelector('[role=dialog]').hidden=false">${title}</div>`)
+    `<div onclick="if(this.dataset.ready)this.nextElementSibling.hidden=false;this.dataset.ready=1">Укажу профессию →</div><input hidden placeholder="Поиск"><div onclick="document.querySelector('[role=dialog]').hidden=false">${title}</div>`)
     .replace('<textarea name="about">','<input type="text" placeholder="Поиск"><textarea aria-hidden="true" readonly></textarea><textarea name="about">')
     .replace('role="dialog"','role="dialog" hidden')
     .replace('Менеджер по работе с клиентами','Руководитель филиала')
