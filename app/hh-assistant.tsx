@@ -20,12 +20,39 @@ export default function HHAssistant({result,vacancy}:{result:EditedResume;vacanc
   const [letter,setLetter]=useState(result.coverLetter);
   const matches=rows.filter(row=>row.title===result.title);
   const locked=stage!=='list'&&stage!=='start';
+  const [prompt,setPrompt]=useState<{url:string;title:string;message:string;answer:(accept:boolean)=>void}>();
+  const viewer=useRef(0);
+  async function watchConfirmations(dialog:HTMLDialogElement){
+    const send=async(action:string,key?:string,accept?:boolean)=>{
+      const response=await fetch('/local-hh',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action,key,accept})});
+      if(!response.ok)throw Error();
+      return response.json();
+    };
+    const version=++viewer.current;
+    while(dialog.open&&version===viewer.current){
+      try{
+        const pending=await send('watchConfirm');
+        if(!dialog.open||version!==viewer.current)return;
+        if(pending.state==='confirm'){
+          const accept=await new Promise<boolean>(resolve=>{
+            const timer=setTimeout(()=>resolve(false),50000);
+            setPrompt({...pending,answer:(value:boolean)=>{clearTimeout(timer);resolve(value);}});
+          });
+          if(version===viewer.current)setPrompt(undefined);
+          await send('answerConfirm',pending.key,accept);
+        }
+      }catch{return;}
+      await new Promise(resolve=>setTimeout(resolve,1500));
+    }
+  }
   function openDesktop(){
     const dialog=desktop.current;
     const frame=dialog?.querySelector('iframe');
     if(dialog&&frame){
       frame.src='/desktop/vnc.html?autoconnect=true&resize=scale&path=desktop/socket&reconnect=true';
       dialog.showModal();
+      if(cloud)void watchConfirmations(dialog);
     }
   }
   async function request(action:string,selection=query){
@@ -65,8 +92,13 @@ export default function HHAssistant({result,vacancy}:{result:EditedResume;vacanc
     {cloud&&<>
       <p>Войдите на hh.ru в браузере на вашем сервере. Администратор сервера имеет доступ к сеансу. Для ввода на телефоне используйте клавиатуру в боковом меню окна.</p>
       <button className="job-outline" disabled={busy} onClick={()=>openDesktop()}>Открыть hh.ru в JobMatch</button>
-      <dialog className="hh-desktop" ref={desktop} aria-label="Облачный браузер hh.ru" onClose={e=>e.currentTarget.querySelector('iframe')?.removeAttribute('src')}>
+      <dialog className="hh-desktop" ref={desktop} aria-label="Облачный браузер hh.ru" onClose={e=>{viewer.current++;prompt?.answer(false);setPrompt(undefined);e.currentTarget.querySelector('iframe')?.removeAttribute('src');}}>
         <button className="job-outline" onClick={()=>desktop.current?.close()}>← Вернуться в JobMatch</button>
+        {prompt&&<section role="alertdialog" aria-label="Подтверждение hh.ru" style={{position:'absolute',inset:0,zIndex:2,background:'#101115',padding:24,overflow:'auto',overflowWrap:'anywhere'}}>
+          <h3>{prompt.title}</h3><p>{prompt.url}</p><p>{prompt.message}</p>
+          <button className="job-outline" onClick={()=>prompt.answer(false)}>Отмена</button>
+          <button className="job-outline" onClick={()=>prompt.answer(true)}>Подтвердить удаление этого резюме</button>
+        </section>}
         <iframe title="Браузер помощника" />
       </dialog>
       <button className="job-outline" disabled={busy} onClick={()=>{if(window.confirm('Закрыть браузер и завершить сеанс hh.ru на сервере?'))void request('disconnect');}}>Завершить сеанс hh.ru</button>

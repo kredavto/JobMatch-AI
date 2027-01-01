@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {stat} from 'node:fs/promises';
 const profile='https://hh.ru/applicant/resumes/';
 const clean=s=>s.replace(/\s+/gu,' ').trim();
@@ -173,11 +174,47 @@ async function confirmSpecialty(p,modal,name,title){
   onHH(p);
 }
 
+// Chromium native prompts are invisible over noVNC. Forward only a deletion
+// confirmation for a listed resume while the private viewer is actively polling.
+function watchConfirm(p,state){
+  state.watchingUntil=Date.now()+4500;
+  if(state.watchedPage!==p){
+    state.watchedPage=p;
+    p.on('dialog',dialog=>{
+      const dismiss=()=>void dialog.dismiss().catch(()=>{});
+      if(state.watchedPage!==p||Date.now()>=state.watchingUntil||state.prompt||
+         dialog.type()!=='confirm'||!/удал/iu.test(dialog.message()))return dismiss();
+      const url=p.url();
+      const row=state.listed.find(r=>new RegExp('^https://(?:[a-z0-9-]+\\.)?hh\\.ru/resume/'+r.id+'$').test(url) && /^[a-f0-9]+$/i.test(r.id));
+      if(!row)return dismiss();
+      const info={state:'confirm',key:randomUUID(),url,title:row.title,message:dialog.message()};
+      const timer=setTimeout(()=>{
+        if(state.prompt?.info===info){delete state.prompt;dismiss();}
+      },60000);
+      timer.unref();
+      state.prompt={info,dialog,timer};
+    });
+  }
+  return state.prompt?.info??{state:'idle'};
+}
+
 export function createAssistant(p,state={}){
   state.listed??=[];
   const attempts=state.attempts??=new Set();
   return async data=>{
     p.setDefaultTimeout(8000);
+    if(process.env.JOBMATCH_ORIGIN && data.action==='watchConfirm')return watchConfirm(p,state);
+    if(process.env.JOBMATCH_ORIGIN && data.action==='answerConfirm'){
+      const prompt=state.prompt;
+      if(!prompt||prompt.info.key!==data.key||p!==state.watchedPage||p.url()!==prompt.info.url)throw Error();
+      delete state.prompt;
+      clearTimeout(prompt.timer);
+      if(data.accept===true)await prompt.dialog.accept();
+      else await prompt.dialog.dismiss();
+      return {state:'idle'};
+    }
+    state.watchingUntil=0;
+    if(state.prompt)throw Error();
     let job=state.job;
     if(data.action==='list'){
       state.listed=[];
