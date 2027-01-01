@@ -37,7 +37,16 @@ await hh.context().route('**/*',async r=>{
   else if(u.pathname==='/save'){
     saved=new URLSearchParams(r.request().postData()).get('about').replaceAll('\r','');writes++;
     return r.fulfill({contentType:'text/html',body:'<script>location.replace("/resume/'+copy+'")</script>'});
-  }else if(u.pathname==='/applicant/vacancy_response')body=existing?`<h1>${title}</h1><h2>Резюме для отклика</h2><div>${title}</div><button onclick="document.querySelector('textarea').hidden=false">Добавить</button><textarea hidden></textarea><button onclick="document.body.innerText='SENT'">Откликнуться</button>`:`<label><input type="radio">${title}</label><textarea></textarea>`;
+  }else if(u.pathname==='/applicant/vacancy_response')body=existing?`<h1>${title}</h1>
+    <section><h2>Резюме для отклика</h2>
+      <button id="picker" onclick="document.querySelector('dialog').showModal();this.dataset.opened='1'">${name==='Desktop'?'Другой профиль':title.replace('ВИП','<span>ВИП</span>')}</button>
+    </section>
+    <dialog><h2>Резюме для отклика</h2>
+      <label><input type="radio" onchange="document.querySelector('#picker').textContent=this.parentNode.innerText">${title}</label>
+      <button aria-label="Закрыть" onclick="this.closest('dialog').close()">×</button></dialog>
+    <div>Сопроводительное письмо</div>
+    <button onclick="document.querySelector('textarea').hidden=false"><span>Добавить</span></button>
+    <textarea hidden></textarea><button onclick="document.body.innerText='SENT'">Откликнуться</button>`:`<label><input type="radio">${title}</label><textarea></textarea>`;
   else throw Error('Unexpected request');
   await r.fulfill({contentType:'text/html; charset=utf-8',body});
 });
@@ -108,7 +117,12 @@ await button('Заполнить форму на hh.ru').click();
 if(cloud)await returnFromDesktop();
 await p.getByText(/Проверьте резюме и письмо/).waitFor();
 assert.equal(await hh.locator('textarea').inputValue(),await p.locator('.hh-transfer textarea').last().inputValue());
-if(existing)assert.equal(writes,0);else assert.ok(await hh.getByRole('radio').isChecked());
+if(existing){
+  assert.equal(writes,0);
+  assert.equal(await hh.locator('#picker').innerText(),title);
+  assert.equal(await hh.locator('#picker').getAttribute('data-opened'),name==='Desktop'?'1':null);
+  assert.equal(await hh.locator('dialog').isVisible(),false);
+}else assert.ok(await hh.getByRole('radio').isChecked());
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 console.log(name,'PASS');
 } catch(error){console.error(name,error);process.exitCode=1;}
