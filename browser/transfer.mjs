@@ -1,3 +1,4 @@
+import {stat} from 'node:fs/promises';
 const profile='https://hh.ru/applicant/resumes/';
 const clean=s=>s.replace(/\s+/gu,' ').trim();
 const by=(p,role,name)=>p.getByRole(role,{name,exact:typeof name==='string'});
@@ -70,67 +71,6 @@ async function openAbout(p,id,title){
   await by(p,'heading','О себе').waitFor({timeout:6000});
   await field(p).waitFor({timeout:6000});
   onHH(p);
-}
-
-// The vacancy heading can be identical to the resume title. Only inspect
-// the visible selection between the resume label and the letter controls.
-async function selectedResume(p,title){
-  return p.evaluate(expected=>{
-    const normalize=s=>s.normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g,'').replace(/\s+/g,' ').trim();
-    const text=normalize(document.body.innerText);
-    const label='Резюме для отклика';
-    const start=text.indexOf(label);
-    if(start<0||start!==text.lastIndexOf(label))return false;
-    const selection=text.slice(start+label.length).split(/Сопроводительное письмо|Добавить|Откликнуться/iu)[0];
-    return normalize(selection)===normalize(expected);
-  },title);
-}
-
-async function prepareLetter(p,title,text){
-  const radio=by(p,'radio',title);
-  const picker=p.getByText('Резюме для отклика',{exact:true}).filter({visible:true});
-  const letter=p.locator('textarea:visible');
-  // A nested span and its parent button are the same action, not two controls.
-  const add=p.getByText('Добавить',{exact:true}).filter({visible:true});
-  await letter.or(add).or(radio).first().waitFor({timeout:12000});
-  const mobile=await picker.count()>0;
-  const chosen=()=>mobile?selectedResume(p,title):radio.isChecked();
-  const mismatch=paused('Не удалось подтвердить выбранное резюме. Письмо не вставлено.');
-  if(!mobile){
-    await radio.check({timeout:4000});
-  }else if(!await chosen()){
-    const control=picker.locator('xpath=ancestor::*[.//button or .//*[@role="button"]][1]').getByRole('button');
-    if(await control.count()!==1||await control.evaluate(el=>el.matches('button[type=submit]')||/откликнуться|отправить|добавить/i.test(el.innerText)))return mismatch;
-    await press(p,control);
-    const sheet=p.locator('[role="dialog"]:visible, [aria-modal="true"]:visible, dialog[open]').filter({hasText:'Резюме для отклика'});
-    const option=by(p,'option',title);
-    const label=sheet.getByText(title,{exact:true});
-    await radio.or(option).or(label).first().waitFor({timeout:5000});
-    if(await radio.count()===1){
-      if(!await radio.isChecked())await radio.check({timeout:4000});
-    }else if(await option.count()===1)await press(p,option);
-    else await press(p,label);
-    // Some mobile sheets stay open even when the current radio is checked.
-    await sheet.waitFor({state:'hidden',timeout:800}).catch(()=>{});
-    if(await sheet.count()===1){
-      const close=sheet.getByRole('button',{name:/^Закрыть/i});
-      if(await close.count()===1)await press(p,close);
-      else await p.keyboard.press('Escape');
-      await sheet.waitFor({state:'hidden',timeout:3000});
-    }
-  }
-  if(!await chosen())return mismatch;
-  if(!await letter.count()){
-    if(await add.count()!==1||await add.evaluate(el=>!!el.closest('button[type=submit],input[type=submit]')))return paused('Откройте поле сопроводительного письма на hh.ru.');
-    await press(p,add);
-  }
-  await letter.waitFor({timeout:6000});
-  onHH(p);
-  if(!await chosen())return mismatch;
-  await letter.fill(text);
-  await letter.blur();
-  if(!await chosen()||await letter.inputValue()!==text)throw Error('letter');
-  return {state:'review'};
 }
 
 export function createAssistant(p){
@@ -248,7 +188,11 @@ export function createAssistant(p){
       await load(p,'https://hh.ru/applicant/vacancy_response?vacancyId='+id);
       const u=onHH(p);
       if(u.pathname!=='/applicant/vacancy_response'||u.searchParams.get('vacancyId')!==id)throw Error();
-      return prepareLetter(p,title,data.letter);
+      // A review-only patch can be deployed without restarting the signed-in browser.
+      const moduleUrl=new URL('./review.mjs',import.meta.url);
+      moduleUrl.searchParams.set('v',String((await stat(moduleUrl)).mtimeMs));
+      const {prepareLetter}=await import(moduleUrl.href);
+      return prepareLetter(p,job,data.letter,{by,press,onHH,paused});
     }
     throw Error();
   };

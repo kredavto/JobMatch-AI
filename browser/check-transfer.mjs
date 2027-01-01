@@ -22,7 +22,7 @@ const browser=await engine.launch();
 let server;
 const hh=await desktop.newPage({serviceWorkers:'block'});
 try{
-let created=existing,saved='',writes=0;
+let created=existing,saved='',writes=0,wrongId=false;
 const card=(id,name)=>`<section><a role="button">Постоянная работа<br>${name}<br>Уровень дохода</a><button onclick="document.querySelector('#duplicate').hidden=false">⋯</button><a href="/search/vacancy?resume=${id}&from=resumelist&hhtmFrom=profile">Вакансии</a></section>`.replace('⋯','');
 const others=Array.from({length:existing?14:15},(_,i)=>card(String(i).padStart(32,'0'),'Профиль '+i)).join('');
 await hh.context().route('**/*',async r=>{
@@ -39,7 +39,7 @@ await hh.context().route('**/*',async r=>{
     return r.fulfill({contentType:'text/html',body:'<script>location.replace("/resume/'+copy+'")</script>'});
   }else if(u.pathname==='/applicant/vacancy_response')body=existing?`<h1>${title}</h1>
     <section><h2>Резюме для отклика</h2>
-      <button id="picker" onclick="document.querySelector('dialog').showModal();this.dataset.opened='1'">${name==='Desktop'?'Другой профиль':title.replace('ВИП','<span>ВИП</span>')}</button>
+      <button id="picker" data-resume-id="${wrongId?original:''}" onclick="document.querySelector('dialog').showModal();this.dataset.opened='1'"><span>${name==='Desktop'?'Другой профиль':title.replace('ВИП-','<span>ВИП</span>‑')}</span><span>Изменить резюме</span></button>
     </section>
     <dialog><h2>Резюме для отклика</h2>
       <label><input type="radio" onchange="document.querySelector('#picker').textContent=this.parentNode.innerText">${title}</label>
@@ -119,9 +119,16 @@ await p.getByText(/Проверьте резюме и письмо/).waitFor();
 assert.equal(await hh.locator('textarea').inputValue(),await p.locator('.hh-transfer textarea').last().inputValue());
 if(existing){
   assert.equal(writes,0);
-  assert.equal(await hh.locator('#picker').innerText(),title);
+  assert.ok((await hh.locator('#picker').innerText()).replace('‑','-').startsWith(title));
   assert.equal(await hh.locator('#picker').getAttribute('data-opened'),name==='Desktop'?'1':null);
   assert.equal(await hh.locator('dialog').isVisible(),false);
+  // A matching vacancy and matching label cannot override a conflicting resume ID.
+  wrongId=true;
+  await button('Заполнить форму на hh.ru').click();
+  await p.getByText(/Не удалось подтвердить карточку/).waitFor();
+  assert.equal(await hh.locator('textarea').inputValue(),'');
+  assert.equal(await hh.locator('textarea').isVisible(),false);
+  assert.equal(writes,0);
 }else assert.ok(await hh.getByRole('radio').isChecked());
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 console.log(name,'PASS');
