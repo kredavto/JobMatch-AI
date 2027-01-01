@@ -1,12 +1,17 @@
 // Run against the local production build. HH requests are intercepted in memory.
 import {chromium,webkit,devices} from 'playwright';
 import assert from 'node:assert/strict';
+import {sameDraft} from './review.mjs';
 import {createSession} from '../cloud/session.mjs';
 import {createAssistant} from './transfer.mjs';
 import next from 'next';
 import http from 'node:http';
 import {withVacancyImport} from './vacancy.mjs';
 import {assistantHandler} from './handler.mjs';
+const draft='Здравствуйте!\nОбладаю навыками: продаж, переговоров.';
+assert.ok(sameDraft(draft,draft.replace('продаж, переговоров','переговоров, продаж')));
+assert.ok(!sameDraft(draft,draft.replace('продаж','обучения')));
+assert.ok(!sameDraft(draft,draft+' Дополнение.'));
 const app=next({dev:false});
 await app.prepare();
 const handle=app.getRequestHandler();

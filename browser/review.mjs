@@ -24,6 +24,14 @@ async function selectedResume(heading,title,id){
   },{title,id});
 }
 
+// Skill order is randomized on each adaptation. Keep the saved draft verbatim
+// when that single list is the only difference.
+export function sameDraft(a,b){
+  const canonical=s=>s.replace(/^Обладаю навыками: ([^\n]+)\.$/m,(_,list)=>
+    'Обладаю навыками: '+list.split(', ').sort().join(', ')+'.');
+  return canonical(a)===canonical(b);
+}
+
 export async function prepareLetter(p,job,text,{by,press,onHH,paused}){
   const {title,copy}=job;
   const radio=by(p,'radio',title);
@@ -69,8 +77,9 @@ export async function prepareLetter(p,job,text,{by,press,onHH,paused}){
   const url=onHH(p);
   if(url.pathname!=='/applicant/vacancy_response'||url.searchParams.get('vacancyId')!==job.vacancy.split('/').pop()||!await chosen())return mismatch;
   const current=await letter.inputValue();
-  if(current&&current!==text)return paused('В форме уже есть другое письмо. Текст сохранён без изменений.');
-  if(!current)await letter.fill(text);
+  if(current&&!sameDraft(current,text))return paused('В форме уже есть другое письмо. Текст сохранён без изменений.');
+  if(current)text=current;
+  else await letter.fill(text);
   await letter.blur();
   // A renderer can die just after blur, while the page is still hydrating.
   // Wait through that interval, then re-read both controls and the target URL.
