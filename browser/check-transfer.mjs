@@ -10,9 +10,11 @@ import {assistantHandler} from './handler.mjs';
 const app=next({dev:false});
 await app.prepare();
 const handle=app.getRequestHandler();
-const origin='http://127.0.0.1:3282';
-const branch=process.argv.includes('--branch');
-const original='a'.repeat(32),copy='b'.repeat(32),title=branch?'Руководитель дополнительного офиса':'Директор по работе с ВИП-клиентами';
+const port=Number(process.env.JM_TEST_PORT||3282);
+const origin='http://127.0.0.1:'+port;
+const retail=process.argv.includes('--retail');
+const branch=retail||process.argv.includes('--branch');
+const original='a'.repeat(32),copy='b'.repeat(32),title=retail?'Руководитель по операционно-кредитной работе (розничные продажи)':branch?'Руководитель дополнительного офиса':'Директор по работе с ВИП-клиентами';
 const vacancy={title,text:'Привлекать состоятельных клиентов и продавать инвестиционные продукты.',skills:['Продажи'],company:'Пример',url:'https://hh.ru/vacancy/123456'};
 const cloud=process.argv.includes('--cloud');
 const existing=process.argv.includes('--existing');
@@ -55,7 +57,7 @@ await context.route('**/*',async r=>{
     `<div onclick="if(this.dataset.ready)this.nextElementSibling.hidden=false;this.dataset.ready=1">Укажу профессию →</div><input hidden placeholder="Поиск"><div onclick="document.querySelector('[role=dialog]').hidden=false">${title}</div>`)
     .replace('<textarea name="about">','<input type="text" placeholder="Поиск"><textarea aria-hidden="true" readonly></textarea><textarea name="about">')
     .replace('role="dialog"','role="dialog" hidden')
-    .replace('Менеджер по работе с клиентами','Руководитель филиала')
+    .replace('Менеджер по работе с клиентами',retail?'Руководитель отдела продаж':'Руководитель филиала')
     .replace('>Закрыть</button>', '>Сохранить и продолжить</button>')
     .replace('hidden=false"></button></section>', 'hidden=false">Посмотреть всё</button></section>')
     .replace('<button type="button">Отменить</button>','');
@@ -79,7 +81,7 @@ server=http.createServer((req,res)=>{
   if(cloud&&req.url==='/local-hh'&&req.headers.origin===origin)req.headers.authorization='Bearer '+key;
   return serve(req,res);
 });
-await new Promise(resolve=>server.listen(3282,'127.0.0.1',resolve));
+await new Promise(resolve=>server.listen(port,'127.0.0.1',resolve));
 assert.equal((await fetch(origin+'/local-hh',{method:'POST'})).status,403);
 await p.goto(cloud?origin:origin+'/#hh-agent='+key,{waitUntil:'networkidle'});
 await p.getByRole('textbox',{name:'Ссылка на вакансию'}).fill(vacancy.url);
@@ -125,7 +127,13 @@ assert.equal(saved,await p.locator('.hh-transfer textarea').first().inputValue()
 assert.equal(writes,1);
 assert.ok(saved.includes('Привлекла 20 клиентов'));
 }
-if(branch)hh.emit('crash');
+if(branch){
+  if(name==='Desktop')hh.emit('crash');
+  else hh.once('domcontentloaded',()=>{
+    if(hh.url().includes('vacancy_response'))hh.emit('crash');
+    else hh.once('domcontentloaded',()=>hh.emit('crash'));
+  });
+}
 await button('Заполнить форму на hh.ru').click();
 if(cloud)await returnFromDesktop();
 await p.getByText(/Проверьте резюме и письмо/).waitFor();

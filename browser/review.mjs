@@ -70,6 +70,12 @@ export async function prepareLetter(p,job,text,{by,press,onHH,paused}){
   if(current&&current!==text)return paused('В форме уже есть другое письмо. Текст сохранён без изменений.');
   if(!current)await letter.fill(text);
   await letter.blur();
-  if(!await chosen()||await letter.inputValue()!==text)throw Error('letter');
+  // A renderer can die just after blur, while the page is still hydrating.
+  // Wait through that interval, then re-read both controls and the target URL.
+  await p.waitForLoadState('load',{timeout:5000}).catch(()=>{});
+  await new Promise(resolve=>setTimeout(resolve,3000));
+  const final=onHH(p);
+  if(final.pathname!==url.pathname||final.searchParams.get('vacancyId')!==url.searchParams.get('vacancyId')||
+    !await chosen()||await letter.inputValue()!==text)throw Error('letter');
   return {state:'review'};
 }

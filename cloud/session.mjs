@@ -13,18 +13,33 @@ export async function createSession(context){
     const current=page;
     current.once('crash',()=>{if(page===current)crashed=true;});
     if(old)await old.close().catch(()=>{});
-    await page.goto('https://hh.ru/applicant/resumes/',{waitUntil:'commit'}).catch(()=>{});
   }
   await replace();
+  await page.goto('https://hh.ru/applicant/resumes/',{waitUntil:'commit'}).catch(()=>{});
+  const failed=()=>crashed||page.isClosed();
   return async data=>{
-    if(crashed||page.isClosed()){
-      await replace();
-      if(!['list','review','existing'].includes(data.action))
-        return {state:'paused',message:'Вкладка восстановлена. Проверьте копию на hh.ru. Запись автоматически не повторялась.'};
-    }
     const url=new URL('../browser/transfer.mjs',import.meta.url);
     url.searchParams.set('v',String((await stat(url)).mtimeMs));
     const {createAssistant}=await import(url.href);
-    return createAssistant(page,state)(data);
+    const review=data.action==='review'&&state.job?.stage==='saved';
+    if(failed()){
+      await replace();
+      if(!['list','review','existing'].includes(data.action)){
+        await page.goto('https://hh.ru/applicant/resumes/',{waitUntil:'commit'}).catch(()=>{});
+        return {state:'paused',message:'Вкладка восстановлена. Проверьте копию на hh.ru. Запись автоматически не повторялась.'};
+      }
+    }
+    const run=()=>createAssistant(page,state)(data);
+    // Only the unsent draft may be retried. Never replay a publication or save.
+    try{
+      const result=await run();
+      if(!review||!failed())return result;
+    }catch(error){
+      if(!review||!failed())throw error;
+    }
+    await replace();
+    const result=await run();
+    if(failed())throw Error('review tab unavailable');
+    return result;
   };
 }

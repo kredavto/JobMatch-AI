@@ -15,7 +15,13 @@ async function load(p,url) {
   await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000});
   onHH(p);
 }
+// Release the previous document and its subframes before loading another
+// large HH page. Cookies remain in the authenticated browser context.
+async function releaseDocument(p){
+  if(p.url()!=='about:blank')await p.goto('about:blank',{waitUntil:'load',timeout:8000});
+}
 async function cards(p) {
+  await releaseDocument(p);
   // The recommendations above the list also contain a resume search link.
   // Wait for the list itself, without waiting for unrelated page resources.
   await p.goto(profile,{waitUntil:'commit',timeout:30000});
@@ -126,10 +132,11 @@ const searchField=modal=>modal.locator('input:not([type]),input[type=text],input
 async function specialties(p,modal,query){
   await searchField(modal).fill(query);
   const choices=modal.getByRole('checkbox');
-  if(query==='филиал'){
-    const branch=visibleText(modal,'Руководитель филиала');
+  if(query==='филиал'||query==='Руководитель отдела продаж'){
+    const expected=query==='филиал'?'Руководитель филиала':query;
+    const branch=visibleText(modal,expected);
     if(await branch.waitFor({timeout:5000}).then(()=>true,()=>false)
-       && await choices.count()<=1)return ['Руководитель филиала'];
+       && await choices.count()<=1)return [expected];
   }
   await choices.first().waitFor({timeout:4500}).catch(()=>{});
   const names=await choices.evaluateAll(items=>items.map(el=>el.getAttribute('aria-label')||el.labels?.[0]?.innerText||el.closest('label,[role=treeitem]')?.innerText||el.innerText||el.parentElement.innerText));
@@ -230,10 +237,11 @@ export function createAssistant(p,state={}){
       }
       const modal=specialtyModal(p);
       if(await searchField(modal).waitFor({timeout:6500}).then(()=>true,()=>false)){
-        // Only preselect the unambiguous branch-management category. Other roles stay interactive.
-        if(/^(управляющий|директор|руководитель) ((?:дополнительн|региональн)(ого|ым) офис(а|ом)|филиал(а|ом))( банка)?(?: \(мсб\))?(?: \/ руководитель корпоративного бизнеса)?$/iu.test(title)){
-          job.choices=await specialties(p,modal,'филиал');
-          if(job.choices.length===1&&job.choices[0]==='Руководитель филиала'){
+        // Only select a single exact category for explicit management roles.
+        const retail=/^руководитель .+\(розничные продажи\)$/iu.test(title);
+        if(retail||/^(управляющий|директор|руководитель) ((?:дополнительн|региональн)(ого|ым) офис(а|ом)|филиал(а|ом))( банка)?(?: \(мсб\))?(?: \/ руководитель корпоративного бизнеса)?$/iu.test(title)){
+          job.choices=await specialties(p,modal,retail?'Руководитель отдела продаж':'филиал');
+          if(job.choices.length===1&&job.choices[0]===(retail?'Руководитель отдела продаж':'Руководитель филиала')){
             data={...data,action:'specialize',query:job.choices[0]};
           }else return {state:'specialty',options:job.choices};
         }else return {state:'specialty'};
@@ -294,6 +302,7 @@ export function createAssistant(p,state={}){
     }
     if(data.action==='review'&&job.stage==='saved'&&typeof data.letter==='string'&&data.letter.trim()&&data.letter.length<=6000){
       const id=job.vacancy.split('/').pop();
+      await releaseDocument(p);
       await load(p,'https://hh.ru/applicant/vacancy_response?vacancyId='+id);
       const u=onHH(p);
       if(u.pathname!=='/applicant/vacancy_response'||u.searchParams.get('vacancyId')!==id)throw Error();
