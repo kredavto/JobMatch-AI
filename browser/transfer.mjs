@@ -19,22 +19,43 @@ async function cards(p) {
   // Wait for the list itself, without waiting for unrelated page resources.
   await p.goto(profile,{waitUntil:'commit',timeout:30000});
   onHH(p);
-  await by(p,'heading','Мои резюме').waitFor({timeout:20000});
+  const heading=by(p,'heading','Мои резюме');
+  const login=p.getByText(/войдите в профиль для поиска работы/i);
+  await heading.or(login).first().waitFor({timeout:20000});
+  if(await login.isVisible())throw Error('login');
+  // Cards without recommendations have no /search/vacancy link.
+  const buttons=p.getByRole('button').filter({hasText:/Постоянная работа|Подработка|Стажировка|Проектная работа|Уровень дохода|На месте работодателя|Удалённо/i});
   const links=p.locator('a[href*="search/vacancy?"][href*="resume="][href*="from=resumelist"]:visible');
-  await links.first().waitFor({timeout:12000});
-  onHH(p);
+  await buttons.or(links).first().waitFor({timeout:12000});
+  await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+  await p.waitForLoadState('domcontentloaded');
   const rows=[];
-  for(const link of await links.all()){
-    const target=new URL(await link.getAttribute('href'),profile);
-    if(target.pathname!=='/search/vacancy'||target.searchParams.get('from')!=='resumelist')throw Error('cards');
-    const id=target.searchParams.get('resume');
-    if(!id||!/^\w{12,80}$/.test(id)) continue;
-    const card=link.locator('xpath=ancestor::*[count(.//*[self::button or @role="button"])>=2 and count(.//a[contains(@href,"from=resumelist")])=1][1]');
-    const name=await card.getByRole('button').first().innerText({timeout:2000});
-    const lines=name.split('\n').map(clean).filter(Boolean);
-    if(lines.length>=2)rows.push({id,title:lines[1],card});
+  const missing=[];
+  for(const button of await buttons.all()){
+    const lines=(await button.innerText()).split('\n').map(clean).filter(Boolean);
+    if(lines.length<2||!lines.some(line=>/^(Постоянная работа|Подработка|Стажировка|Проектная работа|Уровень дохода|На месте работодателя|Удалённо)/i.test(line)))continue;
+    const title=/^(Постоянная работа|Подработка|Стажировка|Проектная работа)$/i.test(lines[0])?lines[1]:lines[0];
+    const card=button.locator('xpath=ancestor::*[count(.//*[self::button or @role="button"])>=2][1]');
+    const link=card.locator('a[href*="search/vacancy?"][href*="resume="][href*="from=resumelist"]');
+    const href=await button.getAttribute('href');
+    let id=href?.match(/\/resume\/(\w{12,80})(?:[?#]|$)/)?.[1];
+    if(!id&&await link.count()===1){
+      id=new URL(await link.getAttribute('href'),profile).searchParams.get('resume');
+    }
+    if(id&&/^\w{12,80}$/.test(id))rows.push({id,title,card});
+    else missing.push({button,title,card});
   }
-  if(new Set(rows.map(row=>row.id)).size!==rows.length||rows.length!==await links.count()||!rows.length)throw Error('cards');
+  for(const {button,title,card} of missing){
+    await press(p,button);
+    await p.waitForURL(u=>/^\/resume\/\w{12,80}$/.test(u.pathname),{timeout:8000});
+    const id=onHH(p).pathname.split('/').pop();
+    await by(p,'heading',title).waitFor();
+    rows.push({id,title,card});
+    await p.goBack({waitUntil:'commit'});
+    await by(p,'heading','Мои резюме').waitFor({timeout:15000});
+  }
+  onHH(p);
+  if(new Set(rows.map(row=>row.id)).size!==rows.length||rows.length<await links.count()||!rows.length)throw Error('cards');
   return rows;
 }
 const publicList=rows=>rows.map(({id,title})=>({id,title}));
@@ -65,6 +86,21 @@ export function createAssistant(p){
         return paused('Помощник не смог прочитать карточки в разделе «Мои резюме». Повторите загрузку, когда список появится на hh.ru.');
       }
       return {state:'list',rows:listed};
+    }
+    if(data.action==='existing'){
+      const {title,vacancy,id,about}=data;
+      if(!/^https:\/\/hh\.ru\/vacancy\/\d{1,15}$/.test(vacancy))throw Error();
+      const matches=listed.filter(row=>row.title===title);
+      if(matches.length!==1)return paused('Выберите уникальное название резюме.');
+      const rows=await cards(p);
+      if(rows.filter(row=>row.title===title).length!==1||!rows.some(row=>same(row,matches[0])))
+        return paused('Список изменился. Загрузите резюме заново.');
+      const url=onHH(p).origin+'/resume/'+matches[0].id;
+      await load(p,url);
+      if(onHH(p).pathname!=='/resume/'+matches[0].id)throw Error();
+      await by(p,'heading',title).waitFor();
+      job={source:{id},copy:matches[0].id,title,about,vacancy,url,stage:'saved'};
+      return {state:'saved',url};
     }
     if(data.action==='start'){
       const {id,title,about,vacancy}=data;
@@ -152,11 +188,30 @@ export function createAssistant(p){
       const u=onHH(p);
       if(u.pathname!=='/applicant/vacancy_response'||u.searchParams.get('vacancyId')!==id)throw Error();
       const radio=by(p,'radio',title);
-      await radio.check({timeout:4000});
+      const add=by(p,'button','Добавить').or(p.getByText('Добавить',{exact:true})).filter({visible:true});
+      const letterBox=p.locator('textarea:visible');
+      await radio.or(add).or(letterBox).first().waitFor({timeout:10000});
+      const usesRadio=await radio.count()===1;
+      const picker=p.getByText('Резюме для отклика',{exact:true});
+      const chosen=async()=>usesRadio?radio.isChecked():await picker.isVisible()&&await picker.evaluate((heading,expected)=>{
+        // Only accept the selection following the picker heading, never the vacancy title above it.
+        const first=heading.ownerDocument.body.innerText.split('Резюме для отклика')[1]?.trim().split('\n')[0];
+        return first?.trim()===expected;
+      },title);
+      if(usesRadio)await radio.check({timeout:4000});
+      else if(!await chosen()){
+        const control=picker.locator('xpath=ancestor::*[.//button or .//*[@role="button"]][1]').getByRole('button');
+        if(await control.count()!==1||await control.evaluate(el=>el.matches('button[type=submit]')||/откликнуться|отправить|добавить/i.test(el.innerText)))return paused('Выберите сохранённое резюме в форме hh.ru.');
+        await press(p,control);
+        const choice=by(p,'option',title).or(by(p,'radio',title)).or(p.getByRole('dialog').getByText(title,{exact:true}));
+        await press(p,choice);
+      }
+      if(!await chosen())return paused('Не удалось подтвердить выбранное резюме. Письмо не вставлено.');
+      if(!await letterBox.count())await press(p,add);
       const letter=p.locator('textarea:visible');
       onHH(p);
       await letter.fill(data.letter);
-      if(!await radio.isChecked()||await letter.inputValue()!==data.letter)throw Error();
+      if(!await chosen()||await letter.inputValue()!==data.letter)throw Error();
       return {state:'review'};
     }
     throw Error();

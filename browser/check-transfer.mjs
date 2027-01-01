@@ -13,6 +13,7 @@ const origin='http://127.0.0.1:3282';
 const original='a'.repeat(32),copy='b'.repeat(32),title='Директор по работе с ВИП-клиентами';
 const vacancy={title,text:'Привлекать состоятельных клиентов и продавать инвестиционные продукты.',skills:['Продажи'],company:'Пример',url:'https://hh.ru/vacancy/123456'};
 const cloud=process.argv.includes('--cloud');
+const existing=process.argv.includes('--existing');
 const wizard=process.argv.includes('--wizard');
 const desktop=await chromium.launch();
 try{
@@ -21,21 +22,22 @@ const browser=await engine.launch();
 let server;
 const hh=await desktop.newPage({serviceWorkers:'block'});
 try{
-let created=false,saved='',writes=0;
+let created=existing,saved='',writes=0;
 const card=(id,name)=>`<section><a role="button">Постоянная работа<br>${name}<br>Уровень дохода</a><button onclick="document.querySelector('#duplicate').hidden=false">⋯</button><a href="/search/vacancy?resume=${id}&from=resumelist&hhtmFrom=profile">Вакансии</a></section>`.replace('⋯','');
-const others=Array.from({length:15},(_,i)=>card(String(i).padStart(32,'0'),'Профиль '+i)).join('');
+const others=Array.from({length:existing?14:15},(_,i)=>card(String(i).padStart(32,'0'),'Профиль '+i)).join('');
 await hh.context().route('**/*',async r=>{
   const u=new URL(r.request().url());
   assert.equal(u.hostname,'hh.ru');
   let body='';
-  if(u.pathname==='/applicant/resumes/')body=`<nav><a href="/search/vacancy?resume=${original}&hhtmFromLabel=applicant_advice">Совет</a></nav><h4>Мои резюме</h4>`+others+card(original,'Управляющий офисом банка')+(created?card(copy,title):'')+
+  if(u.pathname==='/applicant/resumes/')body=`<nav><a href="/search/vacancy?resume=${original}&hhtmFromLabel=applicant_advice">Совет</a></nav><h4>Мои резюме</h4>` +others+(existing?`<section><button onclick="location.href='/resume/${original}'">Постоянная работа<br>Управляющий офисом банка<br>Уровень дохода</button><button></button></section>`:card(original,'Управляющий офисом банка'))+(created?card(copy,title):'')+
     `<button hidden id="duplicate" onclick="document.querySelector('main').hidden=false">Дублировать</button><main hidden><button>Укажу профессию</button><input role="combobox" aria-label="Поиск"><button role="option">${title}</button></main>`+(wizard?`<input type="radio" aria-label="${title}" checked><div role="dialog" aria-label="Уточните специальность"><input><div role="treeitem"><label><input type="checkbox">Менеджер по работе с клиентами</label></div><button onclick="this.parentNode.hidden=true;document.querySelector('aside').hidden=false">Сохранить и продолжить</button></div><aside aria-label="Что вам важно в работе?" hidden><button onclick="location.href='/applicant/resumes/success'">Закрыть</button></aside>`:'');
   else if(u.pathname==='/applicant/resumes/success'){created=true;body='Сохранено';}
+  else if(u.pathname==='/resume/'+original)body='<h1>Управляющий офисом банка</h1>';
   else if(u.pathname==='/resume/'+copy)body=`<h1>${title}</h1><section><h2>О себе</h2><button onclick="document.querySelector('form').hidden=false"></button></section><form hidden method="post" action="/save"><textarea name="about">${saved}</textarea><button>Сохранить</button><button type="button">Отменить</button></form>`;
   else if(u.pathname==='/save'){
     saved=new URLSearchParams(r.request().postData()).get('about').replaceAll('\r','');writes++;
     return r.fulfill({contentType:'text/html',body:'<script>location.replace("/resume/'+copy+'")</script>'});
-  }else if(u.pathname==='/applicant/vacancy_response')body=`<label><input type="radio">${title}</label><textarea></textarea>`;
+  }else if(u.pathname==='/applicant/vacancy_response')body=existing?`<h1>${title}</h1><h2>Резюме для отклика</h2><div>${title}</div><button onclick="document.querySelector('textarea').hidden=false">Добавить</button><textarea hidden></textarea><button onclick="document.body.innerText='SENT'">Откликнуться</button>`:`<label><input type="radio">${title}</label><textarea></textarea>`;
   else throw Error('Unexpected request');
   await r.fulfill({contentType:'text/html; charset=utf-8',body});
 });
@@ -74,6 +76,10 @@ if(cloud){
 }
 await button('Загрузить мои резюме').click().catch(async e=>{console.error((await p.locator('body').innerText()).slice(-600));throw e});
 await p.locator('.hh-transfer select').selectOption(original);
+if(existing){
+  assert.ok(await button('Создать дубликат на hh.ru').isDisabled());
+  await button('Использовать сохранённое резюме').click();
+}else{
 await p.getByRole('checkbox').check();
 await button('Создать дубликат на hh.ru').click();
 if(wizard){
@@ -96,12 +102,13 @@ await verify.click();
 await button('Отправить отклик').click();
 assert.equal(saved,await p.locator('.hh-transfer textarea').first().inputValue());
 assert.equal(writes,1);
-assert.ok(saved.includes('\n\n'));
+assert.ok(saved.includes('Привлекла 20 клиентов'));
+}
 await button('Заполнить форму на hh.ru').click();
 if(cloud)await returnFromDesktop();
 await p.getByText(/Проверьте резюме и письмо/).waitFor();
 assert.equal(await hh.locator('textarea').inputValue(),await p.locator('.hh-transfer textarea').last().inputValue());
-assert.ok(await hh.getByRole('radio').isChecked());
+if(existing)assert.equal(writes,0);else assert.ok(await hh.getByRole('radio').isChecked());
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 console.log(name,'PASS');
 } catch(error){console.error(name,error);process.exitCode=1;}

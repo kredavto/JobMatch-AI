@@ -1,19 +1,12 @@
 import {useRef,useState} from 'react';
 
 const cloud=process.env.NEXT_PUBLIC_JOBMATCH_CLOUD==='1';
-import {eligibleEvidence} from '../mvp/eligible-evidence';
-import {cleanQuote} from '../mvp/adapt';
 import type {EditedResume} from '../mvp/resume-editor';
 
-function summary(result:EditedResume) {
-  const rows = [...eligibleEvidence(result.text.slice(result.title.length))].map(cleanQuote);
-  return [...new Set(rows.filter(row => row.length >= 30 && row.length <= 450 &&
-    !/^(?:навыки|обязанности|образование|\d{4}|опыт работы)/iu.test(row)))].slice(0,3).join('\n\n');
-}
 type Row={id:string;title:string};
 export default function HHAssistant({result,vacancy}:{result:EditedResume;vacancy:string}) {
   const desktop=useRef<HTMLDialogElement>(null);
-  const [about,setAbout]=useState(()=>summary(result));
+  const [about,setAbout]=useState(()=>result.profile??'');
   const [rows,setRows]=useState<Row[]>([]);
   const [id,setId]=useState('');
   const [consent,setConsent]=useState(false);
@@ -25,6 +18,7 @@ export default function HHAssistant({result,vacancy}:{result:EditedResume;vacanc
   const [options,setOptions]=useState<string[]>([]);
   const [review,setReview]=useState(false);
   const [letter,setLetter]=useState(result.coverLetter);
+  const matches=rows.filter(row=>row.title===result.title);
   const locked=stage!=='list'&&stage!=='start';
   function openDesktop(){
     const dialog=desktop.current;
@@ -56,7 +50,7 @@ export default function HHAssistant({result,vacancy}:{result:EditedResume;vacanc
         if(data.options?.length===0)setMessage('Совпадений нет. Измените запрос.');
       }
       if(data.state==='paused')setMessage(data.message);
-      if(data.state==='saved'){setUrl(data.url);setStage('saved');}
+      if(data.state==='saved'){if(action==='existing')setReview(true);setUrl(data.url);setStage('saved');}
       if(data.state==='review'){
         setMessage('Проверьте резюме и письмо в браузере помощника. Отклик ещё не отправлен.');
         if(cloud)openDesktop();
@@ -86,11 +80,17 @@ export default function HHAssistant({result,vacancy}:{result:EditedResume;vacanc
     {stage==='list'&&<>{!cloud&&<p>Для автоматического переноса нужен локальный помощник JobMatch с открытым аккаунтом hh.ru. На телефоне используйте его личную HTTPS-ссылку.</p>}
       <button className="job-outline" disabled={busy} onClick={()=>request('list')}>Загрузить мои резюме</button></>}
     {stage==='start'&&<>
+      <p>Загружено резюме — {rows.length}</p>
+      {matches.length===1&&<>
+        <p>На hh.ru уже есть «{result.title}». Используем сохранённый текст без изменений и повторной публикации.</p>
+        <button className="job-copy" disabled={busy} onClick={()=>request('existing')}>Использовать сохранённое резюме</button>
+      </>}
+      {matches.length>1&&<p>Несколько резюме с таким названием. Для безопасного выбора откройте hh.ru вручную.</p>}
       <label>Исходное резюме<select value={id} disabled={busy} onChange={e=>{setId(e.target.value);setConsent(false);}}>
         <option value="">Выберите оригинал</option>{rows.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
       </select></label>
-      <label><input type="checkbox" checked={consent} disabled={!id||busy} onChange={e=>setConsent(e.target.checked)}/> Проверил текст и разрешаю публикацию копии. Автоматизация ограничена правилами hh.ru и может привести к блокировке.</label>
-      <button className="job-copy" disabled={!id||!consent||!about.trim()||busy} onClick={()=>request('start')}>Создать дубликат на hh.ru</button>
+      <label><input type="checkbox" checked={consent} disabled={matches.length>0||!id||busy} onChange={e=>setConsent(e.target.checked)}/> Проверил текст и разрешаю публикацию копии. Автоматизация ограничена правилами hh.ru и может привести к блокировке.</label>
+      <button className="job-copy" disabled={matches.length>0||!id||!consent||!about.trim()||busy} onClick={()=>request('start')}>Создать дубликат на hh.ru</button>
     </>}
     {stage==='specialty'&&<>
       <label>Уточните специальность<input value={query} maxLength={80} disabled={busy} placeholder="Например, работа с клиентами" onChange={e=>{setQuery(e.target.value);setOptions([]);}}/></label>

@@ -13,7 +13,7 @@ type BrowserModel = {
   create(options: {signal: AbortSignal}): Promise<ModelSession>;
 };
 
-export type EditedResume = ReturnType<typeof adaptResume> & {editor?: 'browser-ai' | 'local'};
+export type EditedResume = ReturnType<typeof adaptResume> & {profile?: string; editor?: 'browser-ai' | 'local'};
 
 const stockPhrase = /^(?:ответственн(?:ость|ый|ая)|коммуникабельн(?:ость|ый|ая)|стрессоустойчив(?:ость|ый|ая)|легко обучаюсь|быстро обучаюсь|умею работать в команде|нацелен[а]? на результат|ориентирован[а]? на результат|готов[а]? к новым вызовам)[.!]?$/iu;
 
@@ -104,6 +104,7 @@ export async function editResume(
     ? body.slice(hook.length).trim() : body;
   return {
     ...result,
+    profile: [...new Set([hook, ...ranked.map(fact=>fact.line)].filter((line):line is string=>!!line && line.length<=450))].slice(0,2).join('\n\n'),
     adaptationNote: body !== original ? 'Текст отредактирован на устройстве. Проверьте формулировки перед отправкой.' : opening ? 'В начало вынесен опыт по вакансии.' : result.adaptationNote,
     text: [result.title, opening, rest].filter(Boolean).join('\n\n'),
     editor: selected ? 'browser-ai' : 'local',

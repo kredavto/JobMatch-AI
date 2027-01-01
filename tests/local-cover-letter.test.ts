@@ -37,3 +37,14 @@ describe('local fact-grounded cover letter',()=>{
   }finally{vi.unstubAllGlobals();}
  });
 });
+
+it('uses a labelled achievement inside long banking experience instead of unrelated ERP training',async()=>{
+ const {editResume}=await import('../mvp/resume-editor');
+ const outcome='Офис вышел на окупаемость и стал лидером среди 12 офисов по привлечению клиентов.';
+ const source=['Проведение обучения пользователей программам 1С:ERP и управлению финансовыми процессами.',
+  'Гражданство: Россия','Привлечение премиальных клиентов. '+'Организация встреч с инвесторами. '.repeat(16)+'Достижения: '+outcome].join('\n');
+ const result=await editResume(source,{...vacancy,title:'Директор по работе с ВИП-клиентами',skills:['Привлечение клиентов'],text:'Проведение обучения, финансовые процессы и привлечение клиентов.'},new AbortController().signal);
+ expect(result.coverLetter).toContain(outcome.slice(0,-1));
+ expect(result.profile).toContain(outcome);
+ expect(result.profile+result.coverLetter).not.toMatch(/Гражданство|1С:ERP/);
+});
