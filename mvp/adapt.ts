@@ -41,8 +41,19 @@ export function cleanQuote(line:string){
 /** A keyword inventory is not a hook: "Навыки: React, TypeScript, …" tells an
  * employer nothing they cannot see in the resume. */
 const inventory=/^(?:навыки|ключевые навыки|skills|стек|технологии|инструменты)\s*:/iu;
-const figure=/(?:^|\s)\d|₽|\bмлн\b|\bтыс\b/iu;
-const impact=/сократ|ускор|увелич|сниз|вырос|внедр|запуст|эконом|обуч|поднял|перевёл|перевел|собрал|автоматиз|оптимиз|заменил|повысил|наставн|ментор|обучил|вырастил|руководил|лидировал|подготов|достиг|привл[её]к|привлек|создал/iu;
+const figure=/(?:^|\s)\d+(?![\p{L}\d])|₽/iu;
+const achievement=/[.!?]\s+достижения?\s*:\s*/iu;
+function passages(raw:string){
+ const line=cleanQuote(raw);
+ if(line.length<=500)return line.split(openingVerbs);
+ // Only a labelled achievement within an already eligible paragraph.
+ const marker=achievement.exec(line);
+ if(!marker)return [];
+ const section=line.slice(marker.index+marker[0].length);
+ const first=section.match(/^.+?[.!?](?=\s+[А-ЯЁA-Z]|$)/u)?.[0];
+ return first?[first]:[];
+}
+const impact=/окупаемост|вывел|лидирующ|сократ|ускор|увелич|сниз|вырос|внедр|запуст|эконом|обуч|поднял|перевёл|перевел|собрал|автоматиз|оптимиз|заменил|повысил|наставн|ментор|обучил|вырастил|руководил|лидировал|подготов|достиг|привл[её]к|привлек|создал/iu;
 /** A dated employer header is a placeholder, not a claim: "2021 — 2024, Яндекс". */
 const header=/^\s*(?:\d{4}\b|[а-я]{3,8}\.?\s*\d{4}\b)/iu;
 
@@ -54,11 +65,15 @@ function experienceParagraph(line:string){
 /** Rank complete source passages and keep team attribution and qualifiers intact. */
 export function rankResumeFacts(evidence:readonly string[],matchedSkills:readonly string[],vacancy:Vacancy){
  const relevance=vacancyRelevance(vacancy);
- return evidence.flatMap(raw=>cleanQuote(raw).split(openingVerbs))
-  .filter(line=>line.length>=12&&line.length<=500&&!inventory.test(line)&&!header.test(line))
-  .map(line=>{
+ return evidence.flatMap(raw=>{
+   const context=raw.length>500 ? relevance(raw.split(achievement)[0]) : 0;
+   return passages(raw).map(line=>({line,context}));
+  })
+  .filter(({line})=>line.length>=12&&line.length<=500&&!inventory.test(line)&&!header.test(line))
+  .map(({line,context})=>{
    const hits=matchedSkills.filter(skill=>contains(line,skill)).length;
-   const fit=Math.max(hits*3,relevance(line));
+   const fit=Math.max(hits*3,relevance(line),Math.min(6,context));
+   if(/(?:^|\s)1[сc](?=[:\s.,]|$)/iu.test(line)&&!/(?:^|\s)1[сc](?=[:\s.,]|$)/iu.test([vacancy.title,...vacancy.skills,requirements(vacancy.text)].join(' ')))return {line,fit:0,impact:false,measured:false};
    const action=/^в[её]л[аи]?\s|(?:^|\s)[а-яё]{3,}(?:л[аи]?|ю|ем|ит|ет|ут|ют)(?=\s|[,.])/iu.test(line);
    if (!action && !impact.test(line) && !figure.test(line)) return {line,fit:0,impact:false,measured:false};
    return {line,fit,impact:impact.test(line),measured:figure.test(line)};

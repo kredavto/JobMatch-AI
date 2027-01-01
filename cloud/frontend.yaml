@@ -1,0 +1,22 @@
+# Optional standalone Next.js UI for rolling releases. Route only / and
+# /_next/* here. Keep API, desktop and /local-hh on the jobmatch service.
+services:
+  frontend:
+    image: jobmatch:runtime
+    command: ["node", "cloud/frontend.mjs"]
+    init: true
+    restart: unless-stopped
+    mem_limit: 320m
+    cpus: 0.6
+    pids_limit: 96
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      JOBMATCH_ORIGIN: "${JOBMATCH_ORIGIN:?Set JOBMATCH_ORIGIN}"
+    volumes:
+      - ./app:/srv/jobmatch:ro
+      - ./access:/run/secrets/access:ro
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"
