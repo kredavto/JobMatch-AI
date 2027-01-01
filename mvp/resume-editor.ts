@@ -9,7 +9,7 @@ type ModelSession = {
   prompt(input: string, options: {signal: AbortSignal; responseConstraint: object}): Promise<string>;
   destroy(): void;
 };
-type BrowserModel = {
+export type BrowserModel = {
   availability(): Promise<string>;
   create(options: {signal: AbortSignal}): Promise<ModelSession>;
 };

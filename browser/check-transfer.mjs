@@ -12,6 +12,7 @@ await app.prepare();
 const handle=app.getRequestHandler();
 const port=Number(process.env.JM_TEST_PORT||3282);
 const origin='http://127.0.0.1:'+port;
+const questions=process.argv.includes('--questions');
 const full=process.argv.includes('--full');
 const retail=process.argv.includes('--retail');
 const branch=retail||process.argv.includes('--branch');
@@ -54,6 +55,15 @@ await context.route('**/*',async r=>{
     <button onclick="document.querySelector('textarea').hidden=false"><span>Добавить</span></button>
     <textarea hidden></textarea><button onclick="document.body.innerText='SENT'">Откликнуться</button>`:`<label><input type="radio">${title}</label><textarea></textarea>`;
   else throw Error('Unexpected request');
+  if(questions&&u.pathname==='/applicant/vacancy_response'){
+    body=body.replace('<textarea hidden','<textarea aria-label="Сопроводительное письмо" hidden')+`
+      <label>Расскажите про опыт переговоров с собственниками бизнеса<textarea id="fact"></textarea></label>
+      <fieldset><legend>Есть ли опыт переговоров?</legend>
+        <label><input name="talks" type="radio">Нет</label>
+        <label><input id="yes" name="talks" type="radio">Да</label></fieldset>
+      <label>Ваши зарплатные ожидания?<input id="salary" type="text"></label>
+      <label>Расскажите про опыт переговоров<textarea id="manual">Мой ответ</textarea></label>`;
+  }
   if(branch)body=body.replace(`<button>Укажу профессию</button><input role="combobox" aria-label="Поиск"><button role="option">${title}</button>`,
     `<div onclick="if(this.dataset.ready)this.nextElementSibling.hidden=false;this.dataset.ready=1">Укажу профессию →</div><input hidden placeholder="Поиск"><div onclick="document.querySelector('[role=dialog]').hidden=false">${title}</div>`)
     .replace('<textarea name="about">','<input type="text" placeholder="Поиск"><textarea aria-hidden="true" readonly></textarea><textarea name="about">')
@@ -152,7 +162,15 @@ if(branch){
   [hh]=context.pages();
   assert.equal(writes,1);
 }
-assert.equal(await hh.locator('textarea').inputValue(),await p.locator('.hh-transfer textarea').last().inputValue());
+assert.equal(await hh.locator('textarea').first().inputValue(),await p.locator('.hh-transfer textarea').last().inputValue());
+if(questions){
+  assert.match(await p.locator('.hh-transfer').innerText(),/Заполнено вопросов — 2 из 3/);
+  assert.equal(await hh.locator('#fact').inputValue(),'Проводила переговоры с собственниками бизнеса.');
+  assert.ok(await hh.locator('#yes').isChecked());
+  assert.equal(await hh.locator('#salary').inputValue(),'');
+  assert.equal(await hh.locator('#manual').inputValue(),'Мой ответ');
+  assert.ok(await hh.getByText('Откликнуться',{exact:true}).isVisible());
+}
 if(existing){
   assert.equal(writes,0);
   assert.ok((await hh.locator('#picker').innerText()).replace('‑','-').startsWith(title));
@@ -162,8 +180,8 @@ if(existing){
   wrongId=true;
   await button('Заполнить форму на hh.ru').click();
   await p.getByText(/Не удалось подтвердить карточку/).waitFor();
-  assert.equal(await hh.locator('textarea').inputValue(),'');
-  assert.equal(await hh.locator('textarea').isVisible(),false);
+  assert.equal(await hh.locator('textarea').first().inputValue(),'');
+  assert.equal(await hh.locator('textarea').first().isVisible(),false);
   assert.equal(writes,0);
 }else assert.ok(await hh.getByRole('radio').isChecked());
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

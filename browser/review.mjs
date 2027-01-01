@@ -28,7 +28,7 @@ export async function prepareLetter(p,job,text,{by,press,onHH,paused}){
   const {title,copy}=job;
   const radio=by(p,'radio',title);
   const picker=p.getByText('Резюме для отклика',{exact:true}).filter({visible:true});
-  const letter=p.locator('textarea:visible');
+  let letter=letterBox(p);
   const add=p.getByText('Добавить',{exact:true}).filter({visible:true});
   await letter.or(add).or(radio).first().waitFor({timeout:12000});
   const mobile=await picker.count()>0 && await pickerButton(picker).count()===1;
@@ -59,11 +59,13 @@ export async function prepareLetter(p,job,text,{by,press,onHH,paused}){
     await picker.waitFor({timeout:4000});
   }
   if(!await chosen())return mismatch;
-  if(!await letter.count()){
+  if(!await findLetter(p)){
     if(await add.count()!==1||await add.evaluate(el=>!!el.closest('button[type=submit],input[type=submit]')))return paused('Откройте поле сопроводительного письма на hh.ru.');
     await press(p,add);
   }
-  await letter.waitFor({timeout:6000});
+  await letter.first().waitFor({timeout:6000});
+  letter=await findLetter(p);
+  if(!letter)return paused('Не удалось однозначно определить поле письма. Ответы не изменены.');
   const url=onHH(p);
   if(url.pathname!=='/applicant/vacancy_response'||url.searchParams.get('vacancyId')!==job.vacancy.split('/').pop()||!await chosen())return mismatch;
   const current=await letter.inputValue();
@@ -77,5 +79,84 @@ export async function prepareLetter(p,job,text,{by,press,onHH,paused}){
   const final=onHH(p);
   if(final.pathname!==url.pathname||final.searchParams.get('vacancyId')!==url.searchParams.get('vacancyId')||
     !await chosen()||await letter.inputValue()!==text)throw Error('letter');
-  return {state:'review'};
+  const valid=async()=>p.url()===final.href&&await chosen()&&await letter.inputValue()===text;
+  const {questions,notice,fill}=await inspectQuestions(p,letter,valid);
+  job.fill=fill;
+  job.batch=crypto.randomUUID();
+  return {state:'review',questions,notice,batch:job.batch};
+}
+
+function letterBox(p){
+  return p.locator('textarea:visible');
+}
+
+async function findLetter(p){
+  const boxes=letterBox(p);
+  const marked=p.getByRole('textbox',{name:/сопроводительное письмо|письмо работодателю/i})
+    .or(p.locator('textarea[data-qa*="letter"],textarea[name*="letter" i],textarea[placeholder*="письмо" i]')).and(boxes);
+  if(await marked.count()===1)return marked;
+  if(await boxes.count()!==1)return null;
+  const question=await boxes.evaluate(el=>el.closest('fieldset,[role="group"],[data-qa*="question"]')||
+    /[?]|ответ|вопрос/i.test([el.placeholder,el.name,el.getAttribute('aria-label'),el.labels?.[0]?.innerText].join(' '))?true:false);
+  return question?null:boxes;
+}
+
+async function inspectQuestions(p,letter,valid){
+  const fields=[];
+  const controls=p.locator('textarea:visible,input[type=text]:visible,input:not([type]):visible,input[type=number]:visible,select:visible,input[type=radio]:visible');
+  const letterNode=await letter.elementHandle();
+  for(const control of (await controls.elementHandles()).slice(0,100)){
+    if(fields.length>=20)break;
+    const read=()=>control.evaluate((el,box)=>{
+      if(el===box||el.disabled||el.readOnly)return null;
+      const group=el.closest('fieldset,[role="radiogroup"],[role="group"],[data-qa*="question"]');
+      const heading=group?.querySelector('legend,[role="heading"],h2,h3,h4,[data-qa*="question-title"]');
+      const radio=el.type==='radio';
+      const label=(radio?heading?.innerText||group?.getAttribute('aria-label'):
+        el.labels?.[0]?.innerText||el.getAttribute('aria-label')||document.getElementById(el.getAttribute('aria-labelledby'))?.innerText||heading?.innerText||el.placeholder)?.trim();
+      if(!label||label.length>500||/сопроводительное письмо|резюме для отклика|поиск/i.test(label))return null;
+      if(!group&&!/[?]|расскажите|укажите|опишите|перечислите/iu.test(label))return null;
+      if(radio){
+        const choices=[...group.querySelectorAll('input[type=radio]')];
+        if(choices[0]!==el||choices.some(c=>c.checked||c.disabled||!c.name||c.name!==el.name))return null;
+        return {kind:'radio',label,options:choices.map(c=>c.labels?.[0]?.innerText.trim()||'')};
+      }
+      if(el.value.trim())return null;
+      if(el.tagName==='SELECT')return {kind:'select',label,options:[...el.options].filter(o=>o.value&&!o.disabled).map(o=>o.label)};
+      return {kind:el.type==='number'?'number':'text',label,options:[]};
+    },letterNode);
+    const q=await read();
+    if(q)fields.push({control,q,read});
+  }
+  const questions=fields.map(f=>f.q);
+  const notice=await p.getByText(/необходимо ответить|вопросы работодателя|ответьте на вопросы/i).count()>0;
+  // Retain the exact controls in this document. Never replay answers on navigation.
+  async function fill(answers){
+    const filled=[];
+    for(const {index,answer} of answers){
+      if(!Number.isInteger(index)||!fields[index]||typeof answer!=='string'||!answer.trim()||answer.length>420)continue;
+      if(!await valid())throw Error('draft changed');
+      const {control,q,read}=fields[index];
+      if(JSON.stringify(await read())!==JSON.stringify(q))continue;
+      if(!await control.isVisible()||!await control.isEnabled())continue;
+      if(q.kind==='radio'){
+        if(answer!=='Да'||q.options.join('|')!=='Да|Нет'&&q.options.join('|')!=='Нет|Да')continue;
+        const group=await control.evaluateHandle(el=>el.closest('fieldset,[role="radiogroup"],[role="group"],[data-qa*="question"]'));
+        const choices=await group.$$('input[type=radio]');
+        const choice=choices[q.options.indexOf(answer)];
+        if(!choice||await group.$('input:checked')||!await choice.evaluate(el=>el.labels?.[0]?.innerText.trim()==='Да'))continue;
+        await choice.check({timeout:2000});
+        if(await choice.isChecked())filled.push(index);
+      }else if(!await control.inputValue()){
+        if(q.kind==='select'&&answer==='Да'&&q.options.includes(answer))await control.selectOption({label:answer},{timeout:2000});
+        else if(q.kind==='text')await control.fill(answer,{timeout:2000});
+        else continue;
+        await control.evaluate(el=>el.blur());
+        if(await control.evaluate((el,a)=>el.tagName==='SELECT'?el.selectedOptions[0]?.label===a:el.value===a,answer))filled.push(index);
+      }
+    }
+    if(!await valid())throw Error('draft changed');
+    return {state:'answers',filled};
+  }
+  return {questions,notice,fill};
 }

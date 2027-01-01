@@ -1,16 +1,18 @@
 import {useRef,useState} from 'react';
 
 const cloud=process.env.NEXT_PUBLIC_JOBMATCH_CLOUD==='1';
+import {employerAnswers} from '../mvp/employer-answers';
 import type {EditedResume} from '../mvp/resume-editor';
 
 type Row={id:string;title:string};
-export default function HHAssistant({result,vacancy}:{result:EditedResume;vacancy:string}) {
+export default function HHAssistant({result,vacancy,originalResume=''}:{originalResume?:string;result:EditedResume;vacancy:string}) {
   const desktop=useRef<HTMLDialogElement>(null);
   const [about,setAbout]=useState(()=>result.profile??'');
   const [rows,setRows]=useState<Row[]>([]);
   const [id,setId]=useState('');
   const [consent,setConsent]=useState(false);
   const [busy,setBusy]=useState(false);
+  const [report,setReport]=useState<string[]>([]);
   const [message,setMessage]=useState('');
   const [stage,setStage]=useState('list');
   const [url,setUrl]=useState('');
@@ -60,6 +62,7 @@ export default function HHAssistant({result,vacancy}:{result:EditedResume;vacanc
     if(!cloud&&!token){setMessage('Откройте личную ссылку, которую показывает локальный помощник на компьютере. В обычной вкладке доступен ручной перенос.');return;}
     setBusy(true);
     setMessage('');
+    setReport([]);
     if(action==='start'||action==='specialize')setStage('verify');
     try{
       const response=await fetch('/local-hh',{method:'POST',redirect:'error',headers:{...(cloud?{}:{Authorization:'Bearer '+token}),'Content-Type':'application/json'},
@@ -80,6 +83,19 @@ export default function HHAssistant({result,vacancy}:{result:EditedResume;vacanc
       if(data.state==='saved'){if(action==='existing')setReview(true);setUrl(data.url);setStage('saved');}
       if(data.state==='review'){
         setMessage('Проверьте резюме и письмо в браузере помощника. Отклик ещё не отправлен.');
+        const questions=data.questions??[];
+        if(questions.length){
+          const answers=await employerAnswers(originalResume,questions);
+          let filled:number[]=[];
+          if(answers.length){
+            const reply=await fetch('/local-hh',{method:'POST',redirect:'error',headers:{...(cloud?{}:{Authorization:'Bearer '+token}),'Content-Type':'application/json'},
+              body:JSON.stringify({action:'answers',batch:data.batch,id,title:result.title,about,vacancy,answers:answers.map(({index,answer})=>({index,answer}))})});
+            if(!reply.ok)throw Error();
+            filled=(await reply.json()).filled??[];
+          }
+          setReport(['Заполнено вопросов — '+filled.length+' из '+questions.length,...questions.map((q:{label:string},i:number)=>
+            q.label+' — '+(filled.includes(i)?answers.find(a=>a.index===i)?.answer:'Нужен ваш ответ'))]);
+        }else setReport([data.notice?'hh.ru упоминает вопросы работодателя, но доступных полей на этом шаге нет. Кнопка «Откликнуться» не нажата.':'На этом шаге нет доступных полей вопросов.']);
         if(cloud)openDesktop();
       }
     }catch{
@@ -137,7 +153,9 @@ export default function HHAssistant({result,vacancy}:{result:EditedResume;vacanc
       {!review?<button className="job-copy" onClick={()=>setReview(true)}>Отправить отклик</button>:<>
         <h3>Проверка отклика</h3><p>{result.title}</p>
         <label>Сопроводительное письмо<textarea rows={9} value={letter} onChange={e=>setLetter(e.target.value)}/></label>
+        <p>Помощник заполнит доступные вопросы фактами из исходного резюме. Проверьте ответы перед отправкой на hh.ru.</p>
         <p>Финальная отправка — вручную на hh.ru.</p>
+        {report.map((line,i)=><p key={i}>{line}</p>)}
         <button className="job-copy" disabled={busy||!letter.trim()} onClick={()=>request('review')}>Заполнить форму на hh.ru</button>
       </>}
     </>}

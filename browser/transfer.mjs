@@ -338,7 +338,13 @@ export function createAssistant(p,state={}){
       job.stage='saved';
       return {state:'saved',url:job.url};
     }
+    if(data.action==='answers'&&job.stage==='saved'&&job.fill&&job.batch===data.batch&&Array.isArray(data.answers)&&data.answers.length<=20){
+      const fill=job.fill;
+      delete job.fill;
+      return fill(data.answers);
+    }
     if(data.action==='review'&&job.stage==='saved'&&typeof data.letter==='string'&&data.letter.trim()&&data.letter.length<=6000){
+      delete job.fill;
       const id=job.vacancy.split('/').pop();
       await releaseDocument(p);
       await load(p,'https://hh.ru/applicant/vacancy_response?vacancyId='+id);
