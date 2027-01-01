@@ -231,7 +231,7 @@ export function createAssistant(p,state={}){
       const modal=specialtyModal(p);
       if(await searchField(modal).waitFor({timeout:6500}).then(()=>true,()=>false)){
         // Only preselect the unambiguous branch-management category. Other roles stay interactive.
-        if(/^(управляющий|директор|руководитель) (дополнительн(ого|ым) офис(а|ом)|филиал(а|ом))( банка)?$/iu.test(title)){
+        if(/^(управляющий|директор|руководитель) ((?:дополнительн|региональн)(ого|ым) офис(а|ом)|филиал(а|ом))( банка)?(?: \(мсб\))?(?: \/ руководитель корпоративного бизнеса)?$/iu.test(title)){
           job.choices=await specialties(p,modal,'филиал');
           if(job.choices.length===1&&job.choices[0]==='Руководитель филиала'){
             data={...data,action:'specialize',query:job.choices[0]};

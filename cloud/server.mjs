@@ -1,6 +1,6 @@
 import http from 'node:http';
-import {randomBytes,timingSafeEqual} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {randomBytes} from 'node:crypto';
+import {allowed} from './access.mjs';
 import next from 'next';
 import {chromium} from 'playwright';
 import {assistantHandler} from '../browser/handler.mjs';
@@ -10,13 +10,6 @@ import {withVacancyImport} from '../browser/vacancy.mjs';
 const origin=process.env.JOBMATCH_ORIGIN;
 const url=new URL(origin);
 if(url.origin!==origin||url.protocol!=='https:')throw Error('Expected HTTPS origin');
-const secret=readFileSync('/run/secrets/access','utf8').trim();
-if(!/^[a-zA-Z0-9_-]{32,100}$/.test(secret))throw Error('Expected a unique random access code');
-const auth=Buffer.from('Basic '+Buffer.from('jobmatch:'+secret).toString('base64'));
-function allowed(req){
-  const provided=Buffer.from(req.headers.authorization||'');
-  return req.headers.host===url.host && provided.length===auth.length && timingSafeEqual(auth,provided);
-}
 const app=next({dev:false});
 await app.prepare();
 const browser=await chromium.launch({executablePath:process.env.JOBMATCH_CHROMIUM,headless:false,args:['--kiosk','--disable-back-forward-cache','--disable-gpu','--window-position=0,0','--window-size=480,860','--disable-session-crashed-bubble']});
@@ -55,7 +48,7 @@ function desktopAllowed(req){
   return req.headers.host===url.host && (tickets.get(key)??0)>Date.now();
 }
 const server=http.createServer((req,res)=>{
-  if(!allowed(req))return res.writeHead(401,{'WWW-Authenticate':'Basic realm="Private JobMatch"','Cache-Control':'no-store'}).end();
+  if(!allowed(req,url))return res.writeHead(401,{'WWW-Authenticate':'Basic realm="Private JobMatch"','Cache-Control':'no-store'}).end();
   delete req.headers.authorization;
   if(req.url.startsWith('/desktop/')){
     res.setHeader('Content-Security-Policy',"frame-ancestors 'self'");

@@ -1,3 +1,4 @@
+import {vacancyProfile} from './vacancy-profile';
 import {requirements} from './vacancy-relevance';
 import {rewriteProse} from './resume-prose';
 import {adaptResume, cleanQuote, rankResumeFacts} from './adapt';
@@ -104,7 +105,7 @@ export async function editResume(
     ? body.slice(hook.length).trim() : body;
   return {
     ...result,
-    profile: [...new Set([hook, ...ranked.map(fact=>fact.line)].filter((line):line is string=>!!line && line.length<=450))].slice(0,2).join('\n\n'),
+    profile: vacancyProfile(ranked,vacancy,hook),
     adaptationNote: body !== original ? 'Текст отредактирован на устройстве. Проверьте формулировки перед отправкой.' : opening ? 'В начало вынесен опыт по вакансии.' : result.adaptationNote,
     text: [result.title, opening, rest].filter(Boolean).join('\n\n'),
     editor: selected ? 'browser-ai' : 'local',
