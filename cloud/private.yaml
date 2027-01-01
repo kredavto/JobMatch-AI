@@ -4,8 +4,8 @@ services:
     init: true
     restart: unless-stopped
     shm_size: 256mb
-    mem_limit: 1152m
-    memswap_limit: 1280m
+    mem_limit: 1408m
+    memswap_limit: 1536m
     cpus: 1.15
     pids_limit: 320
     security_opt: [no-new-privileges:true]
