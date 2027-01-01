@@ -12,6 +12,7 @@ await app.prepare();
 const handle=app.getRequestHandler();
 const port=Number(process.env.JM_TEST_PORT||3282);
 const origin='http://127.0.0.1:'+port;
+const full=process.argv.includes('--full');
 const retail=process.argv.includes('--retail');
 const branch=retail||process.argv.includes('--branch');
 const original='a'.repeat(32),copy='b'.repeat(32),title=retail?'Руководитель по операционно-кредитной работе (розничные продажи)':branch?'Руководитель дополнительного офиса':'Директор по работе с ВИП-клиентами';
@@ -29,7 +30,7 @@ let hh;
 try{
 let created=existing,saved='',writes=0,wrongId=false;
 const card=(id,name)=>`<section><a role="button">Постоянная работа<br>${name}<br>Уровень дохода</a><button onclick="document.querySelector('#duplicate').hidden=false">⋯</button><a href="/search/vacancy?resume=${id}&from=resumelist&hhtmFrom=profile">Вакансии</a></section>`.replace('⋯','');
-const others=Array.from({length:existing?14:15},(_,i)=>card(String(i).padStart(32,'0'),'Профиль '+i)).join('');
+const others=Array.from({length:full?19:existing?14:15},(_,i)=>card(String(i).padStart(32,'0'),'Профиль '+i)).join('');
 await context.route('**/*',async r=>{
   const u=new URL(r.request().url());
   assert.equal(u.hostname,'hh.ru');
@@ -66,7 +67,7 @@ await context.route('**/*',async r=>{
 const transfer=branch?await createSession(context):createAssistant(await context.newPage());
 [hh]=context.pages();
 const list=await transfer({action:'list'});
-assert.equal(list.rows.length,16);
+assert.equal(list.rows.length,full?20:16);
 assert.deepEqual(list.rows.at(-1),{id:original,title:'Управляющий офисом банка'});
 const p=await browser.newPage(settings);
 p.setDefaultTimeout(20000);p.on('pageerror',err=>console.error(err.message));
@@ -105,6 +106,14 @@ if(existing){
 }else{
 await p.getByRole('checkbox').check();
 await button('Создать дубликат на hh.ru').click();
+if(full){
+  await p.getByText(/Достигнут лимит аккаунта/).waitFor();
+  assert.equal(writes,0);
+  assert.equal(created,false);
+  assert.equal(await hh.getByText('Дублировать').isVisible(),false);
+  console.log(name,'limit PASS');
+  continue;
+}
 if(wizard&&!branch){
   await p.getByPlaceholder('Например, работа с клиентами').fill('работе с клиентами');
   await button('Найти специальность').click();
