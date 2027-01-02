@@ -1,4 +1,5 @@
 import {eligibleEvidence} from './eligible-evidence';
+import {financeExperience} from './finance-experience';
 import {rankEvidence} from './minilm';
 import type {BrowserModel} from './resume-editor';
 
@@ -29,9 +30,16 @@ async function pick(label:string,facts:string[],model:BrowserModel|undefined,sig
   }catch{return facts[0];}finally{session?.destroy();}
 }
 
-// Accept only an explicit, per-draft amount for an unqualified salary question.
-// Do not guess net/gross, currency conversions or a salary from prior employment.
-const salaryPrompt=/^(?:(?:какие|каковы|(?:укажите|назовите)(?:,? пожалуйста,?)?) )?(?:ваши )?(?:зарплатные ожидания|ожидания по (?:зарплате|заработной плате|доходу)|желаемая зарплата)[?.! :*]*$/iu;
+export type SalaryBasis='unspecified'|'net'|'gross';
+// Only match one monthly salary request. Never infer a tax basis or convert amounts.
+const salaryPrompt=/^(?:(?:какие|каковы|(?:укажите|назовите)(?:,? пожалуйста,?)?) )?(?:ваши )?(?:зарплатные ожидания|ожидания по (?:зарплате|заработной плате|доходу)|желаемая зарплата)(?: в месяц)?(?: в (?:рублях|руб\.?))?(?: (на руки|после вычета налогов|до вычета налогов))?[?.! :*]*$/iu;
+function acceptsSalary(label:string,basis:SalaryBasis){
+  const question=label.trim().replace(/\s+/gu,' ').replace(/ *[(),]+ */gu,' ').trim();
+  const match=salaryPrompt.exec(question);
+  if(!match)return false;
+  if(!match[1])return true;
+  return basis===(/^до /iu.test(match[1])?'gross':'net');
+}
 const amount=/^(?:от )?(?:[1-9]\d{0,2}(?: \d{3}){1,2}|[1-9]\d{2,8})(?: (?:рублей|руб\.?|₽))?$/iu;
 export function validSalary(value:string){return amount.test(value.trim().replace(/\s+/gu,' '));}
 
@@ -101,18 +109,25 @@ function durationAnswer(label:string,facts:string[]){
 }
 
 export async function employerAnswers(source:string,questions:Question[],
-  model=(globalThis as typeof globalThis & {LanguageModel?:BrowserModel}).LanguageModel,salary=''){
+  model=(globalThis as typeof globalThis & {LanguageModel?:BrowserModel}).LanguageModel,salary='',basis:SalaryBasis='unspecified'){
   const facts=experienceFacts(source);
   const signal=AbortSignal.timeout(30000);
   const answers:{index:number;answer:string;evidence:string;partial?:boolean}[]=[];
   let usedSalary=false;
   for(const [index,{label,kind,options}] of questions.entries()){
-    if(!usedSalary&&kind==='text'&&validSalary(salary)&&salaryPrompt.test(label.trim().replace(/\s+/gu,' '))){
+    if(!usedSalary&&kind==='text'&&validSalary(salary)&&acceptsSalary(label,basis)){
       answers.push({index,answer:salary.trim(),evidence:salary.trim()});
       usedSalary=true;
       continue;
     }
     const prompt=kind==='text'?experiencePrompt(label):label;
+    if((kind==='radio'||kind==='select')&&options.length===2&&options.includes('Да')&&options.includes('Нет')){
+      const evidence=financeExperience(label,source,facts);
+      if(evidence!==undefined){
+        if(evidence)answers.push({index,answer:'Да',evidence});
+        continue;
+      }
+    }
     if(kind==='text'&&/сколько лет/iu.test(prompt)){
       // Only a fully recognized duration prompt can pass this branch.
       const duration=durationAnswer(prompt,facts);

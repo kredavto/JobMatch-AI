@@ -79,3 +79,35 @@ it('accepts a polite salary prompt only with a known unrestricted amount',async(
  expect(await employerAnswers('',[text(q)])).toEqual([]);
  expect(await employerAnswers('',[text(q+' до вычета налогов'),text(q+' на руки'),text(q+' и ваш адрес'),text(q)],undefined,salary)).toEqual([{index:3,answer:salary,evidence:salary}]);
 });
+
+const financeQuestions=[
+ 'Есть ли у вас практический опыт работы в финансовом менеджменте или казначействе от 1 года?',
+ 'Приходилось ли вам самостоятельно формировать и вести платёжный календарь?',
+ 'Есть ли у вас опыт бюджетирования, формирования БДДС и проведения план-фактного анализа?',
+ 'Приходилось ли вам самостоятельно работать с системами Банк-Клиент, формировать платёжные поручения и реестры?',
+ 'Есть ли у вас практический опыт прогнозирования денежных потоков, выявления и предотвращения кассовых разрывов?',
+].map((label,i)=>({label,kind:'radio',options:i%2?['Нет','Да']:['Да','Нет']}));
+const monthly=text('Укажите ваши зарплатные ожидания в месяц (в рублях, на руки)');
+const pay='от 200 000 рублей';
+const job='Январь 2020 — Июнь 2022 2 года 6 месяцев\nФинансовый директор';
+const calendar='Составление и ведение платежного календаря.';
+const budget='Бюджетирование (формирование бюджетов БДР, БДДС).';
+const variance='Анализ план-фактных отклонений.';
+it('checks all finance skills across statements and keeps unsupported answers empty',async()=>{
+ const cv=[job,calendar,budget,variance,'Подписание платежных документов.','Управление денежными потоками.'].join('\n');
+ const result=await employerAnswers(cv,[...financeQuestions,monthly],undefined,pay,'net');
+ expect(result.map(a=>[a.index,a.answer])).toEqual([[0,'Да'],[1,'Да'],[2,'Да'],[5,pay]]);
+ expect(result[2].evidence).toContain(variance);
+});
+it('does not use total tenure, indirect work, incomplete claims or a different job',async()=>{
+ const cv=['Общий стаж 15 лет',job.replace('Финансовый директор','Аналитик'),'Июнь 2022 — Октябрь 2022 5 месяцев','Финансовый директор','Не вел платежный календарь.','Обучение сотрудников. '+calendar.replace('Составление','Только ведение'),budget,'Прогнозирование денежных потоков.','Работа с системами Банк-Клиент.'].join('\n');
+ expect(await employerAnswers(cv,financeQuestions)).toEqual([]);
+ expect(await employerAnswers('Требования вакансии\n'+job+'\n'+calendar,financeQuestions)).toEqual([]);
+ expect(await employerAnswers(calendar,[{...financeQuestions[1],label:financeQuestions[1].label+' Укажите телефон.'}])).toEqual([]);
+});
+it('requires a matching tax basis and monthly ruble amount',async()=>{
+ const gross=text('Укажите ваши зарплатные ожидания в месяц до вычета налогов');
+ expect(await employerAnswers('',[monthly,gross],undefined,pay)).toEqual([]);
+ expect(await employerAnswers('',[monthly,gross],undefined,pay,'gross')).toEqual([{index:1,answer:pay,evidence:pay}]);
+ expect(await employerAnswers('',[gross,text(monthly.label+' и телефон'),text('Желаемая зарплата в год на руки'),text('Желаемая зарплата в долларах на руки')],undefined,pay,'net')).toEqual([]);
+});

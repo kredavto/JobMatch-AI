@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react';
 
 const cloud=process.env.NEXT_PUBLIC_JOBMATCH_CLOUD==='1';
-import {employerAnswers,validSalary} from '../mvp/employer-answers';
+import {employerAnswers,validSalary,type SalaryBasis} from '../mvp/employer-answers';
 import type {EditedResume} from '../mvp/resume-editor';
 
 type Row={id:string;title:string};
@@ -21,6 +21,7 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
   const [options,setOptions]=useState<string[]>([]);
   const [review,setReview]=useState(false);
   const [salary,setSalary]=useState('');
+  const [basis,setBasis]=useState<SalaryBasis>('unspecified');
   const invalidSalary=!!salary.trim()&&!validSalary(salary);
   const [letter,setLetter]=useState(result.coverLetter);
   const selectedRow=rows.find(row=>row.id===id);
@@ -71,7 +72,7 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
     setBusy(true);
     setMessage('');
     setReport([]);
-    if(action!=='review')setSalary('');
+    if(action!=='review'){setSalary('');setBasis('unspecified');}
     if(action==='start'||action==='specialize')setStage('verify');
     try{
       const response=await fetch('/local-hh',{method:'POST',redirect:'error',headers:{...(cloud?{}:{Authorization:'Bearer '+token}),'Content-Type':'application/json'},
@@ -95,7 +96,7 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
         setMessage(confirmation+' Проверьте резюме и письмо в браузере помощника. Отклик ещё не отправлен.');
         const questions=data.questions??[];
         if(questions.length){
-          const answers=await employerAnswers(originalResume,questions,undefined,salary);
+          const answers=await employerAnswers(originalResume,questions,undefined,salary,basis);
           let filled:number[]=[];
           if(answers.length){
             const reply=await fetch('/local-hh',{method:'POST',redirect:'error',headers:{...(cloud?{}:{Authorization:'Bearer '+token}),'Content-Type':'application/json'},
@@ -170,7 +171,14 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
         <h3>Проверка отклика</h3><p>Резюме — {draftTitle}</p><p>{result.title}</p>
         <label>Сопроводительное письмо<textarea rows={9} disabled={busy} value={letter} onChange={e=>setLetter(e.target.value)}/></label>
         <label>Зарплатные ожидания в рублях (необязательно)<input value={salary} disabled={busy} maxLength={32} autoComplete="off" placeholder="Например, от 100 000 рублей" onChange={e=>setSalary(e.target.value)}/></label>
-        {invalidSalary?<p role="alert">Введите сумму в рублях, например «от 100 000 рублей».</p>:<p>Только для этой вакансии. Оставьте поле пустым, чтобы пропустить вопрос о зарплате.</p>}
+        {salary.trim()&&!invalidSalary&&<label>Сумма в месяц
+          <select value={basis} disabled={busy} onChange={e=>setBasis(e.target.value as SalaryBasis)}>
+            <option value="unspecified">Без уточнения налогов</option>
+            <option value="net">На руки</option>
+            <option value="gross">До вычета налогов</option>
+          </select>
+        </label>}
+        {invalidSalary?<p role="alert">Введите сумму в рублях, например «от 100 000 рублей».</p>:<p>Только для этой вакансии. Если работодатель уточняет налоги, выберите тот же вариант. Сумма не пересчитывается.</p>}
         <p>Помощник заполнит доступные вопросы фактами из исходного резюме. Проверьте ответы перед отправкой на hh.ru.</p>
         <p>Финальная отправка — вручную на hh.ru.</p>
         {report.map((line,i)=><p key={i}>{line}</p>)}
