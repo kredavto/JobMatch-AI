@@ -11,7 +11,7 @@ export default function AnalyticsPanel({applications,versions}:{applications:App
  const error=filterError(filter),rows=selectApplications(applications,filter),stats=summarize(rows);
  const prior=previousPeriod(filter),before=prior?summarize(selectApplications(applications,prior)):null;
  const label=(id:string)=>{if(!id)return t.unlinked;const i=versions.findIndex(v=>v.id===id);return i<0?t.unknownVersion:t.versionName+' '+(i+1);};
- function exportCsv(){const url=URL.createObjectURL(new Blob([applicationsCsv(rows,t.csvHeaders)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='jobmatch-applications.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ function exportCsv(){const url=URL.createObjectURL(new Blob([applicationsCsv(rows,t.csvHeaders)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='jobhelp-applications.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  return <>
  <section className="card"><h2>{t.title}</h2><div className="compare"><label>{t.from}<input type="date" value={filter.from} onChange={e=>setFilter({...filter,from:e.target.value})}/></label><label>{t.to}<input type="date" value={filter.to} onChange={e=>setFilter({...filter,to:e.target.value})}/></label></div>
  <label htmlFor="analytics-version">{t.version}</label><select id="analytics-version" value={filter.versionId} onChange={e=>setFilter({...filter,versionId:e.target.value})}><option value="">{t.all}</option><option value="unlinked">{t.unlinked}</option>{versions.map(v=><option key={v.id} value={v.id}>{label(v.id)}</option>)}</select>

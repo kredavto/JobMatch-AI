@@ -7,8 +7,8 @@ const alternative='В 2024 году команда создала 12 отчёт�
 
 async function openDraft(page:Page){
  await page.goto('/');
- await page.getByLabel('Email JobMatch').fill('a@example.test');
- await page.getByLabel('Пароль JobMatch').fill('synthetic-only-password');
+ await page.getByLabel('Email JobHelp').fill('a@example.test');
+ await page.getByLabel('Пароль JobHelp').fill('synthetic-only-password');
  await page.getByRole('button',{name:'Войти только для ИИ'}).click();
  await page.getByRole('checkbox').check();
  await page.getByRole('button',{name:'Сохранить согласие для аккаунта'}).click();

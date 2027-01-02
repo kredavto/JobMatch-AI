@@ -8,13 +8,13 @@ this bounded diagnostic executed, not that the model is safe or ready for users.
 
 ## Immutable execution evidence
 
-- [Actual workflow run41247954513 / job124675216380](https://github.com/kredavto/JobMatch-AI/actions/runs/41247954513/job/124675216380).
+- [Actual workflow run41247954513 / job124675216380](https://github.com/kredavto/JobHelp-AI/actions/runs/41247954513/job/124675216380).
 - Executed GitHub head: `b835de8f549acf7f4afcdbf58ba7bf7abb54f9c4`;
   executable tree: `743afc0467112449525e3106e3d245b6f23c0d6e`.
 - Inference timestamps: 2026-10-31T22:30:23.269Z → 22:30:52.222Z.
 - Frozen independently authored synthetic corpus SHA256:
   `fdf91523d67c0cc5a658285c3e49d78a5b83e372b146b0612e12829ff1061306`.
-- [Exact source/corpus at executed head](https://github.com/kredavto/JobMatch-AI/tree/b835de8f549acf7f4afcdbf58ba7bf7abb54f9c4/evaluation/adaptation).
+- [Exact source/corpus at executed head](https://github.com/kredavto/JobHelp-AI/tree/b835de8f549acf7f4afcdbf58ba7bf7abb54f9c4/evaluation/adaptation).
 - Original archived report file SHA256: `9b87929b98459c2d2448ff8571e0af54737242e72a2777b6184233aca7016483`.
   The complete supplied report is reproduced below without changes. Source-file,
   per-request payload, model/license, image and binary hashes remain in that report.

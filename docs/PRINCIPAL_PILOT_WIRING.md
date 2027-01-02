@@ -18,7 +18,7 @@ Local validation after composition: 940 unit tests across 72 files, typecheck, l
 Legacy `/api/service` supports workspace persistence and must NOT be activated by
 this pilot. Do not configure `SUPABASE_URL` or `SUPABASE_PUBLISHABLE_KEY` for it.
 Pilot uses exclusively server-only `JOBMATCH_PILOT_SUPABASE_URL` (pinned to existing
-JobMatch project), `JOBMATCH_PILOT_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_`, never
+JobHelp project), `JOBMATCH_PILOT_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_`, never
 service role), and `JOBMATCH_PILOT_ENABLED=true`. Absence is default-deny.
 `GROQ_API_KEY` is read only by the server composition. The independent browser
 flag `NEXT_PUBLIC_JOBMATCH_FULL_REWRITE_PILOT=true` only reveals the UI, not authority.

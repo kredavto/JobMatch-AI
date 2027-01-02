@@ -1,4 +1,4 @@
-# JobMatch AI — спецификация MVP
+# JobHelp AI — спецификация MVP
 
 Обновлено: 28 октября 2026; функциональный baseline 0.33. Статус: рабочая ранняя версия, не production-ready HR SaaS.
 

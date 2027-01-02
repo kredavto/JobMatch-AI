@@ -13,7 +13,7 @@ export async function GET(req:NextRequest){try{
  const first=await readFactHistory(user,before);
  if(req.nextUrl.searchParams.get('export')==='1'){
   const stream=historyStream(first,cursor=>readFactHistory(user,cursor));
-  return new Response(stream,{headers:{'Cache-Control':'no-store','Content-Type':'application/x-ndjson; charset=utf-8','Content-Disposition':'attachment; filename="jobmatch-fact-history.ndjson"'}});
+  return new Response(stream,{headers:{'Cache-Control':'no-store','Content-Type':'application/x-ndjson; charset=utf-8','Content-Disposition':'attachment; filename="jobhelp-fact-history.ndjson"'}});
  }
  return NextResponse.json(first,{headers:{'Cache-Control':'no-store'}});
 }catch(e){return failure(e);}}

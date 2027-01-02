@@ -216,7 +216,7 @@
 - Supabase Auth заменён минимальным SQL fixture только в тестовой базе. Рабочая база, SMTP и настройки провайдера не изменяются.
 
 ### Результат реального CI PostgreSQL 17
-- GitHub Actions run 40645763293: SUCCESS (28 октября 2026), https://github.com/kredavto/JobMatch-AI/actions/runs/40645763293 . Проверен commit 28e1126bddbe176761c095faa71bc52c39f224a5.
+- GitHub Actions run 40645763293: SUCCESS (28 октября 2026), https://github.com/kredavto/JobHelp-AI/actions/runs/40645763293 . Проверен commit 28e1126bddbe176761c095faa71bc52c39f224a5.
 - 11 Python-тестов PASS. Реальные pg_dump/pg_restore, совпадение 13 непустых таблиц, fact_history.sql / normalized_entities.sql / write_gates.sql на восстановленной базе и обнаружение намеренно изменённой строки PASS. Созданные базы удалены; service-контейнеры остановлены.
 - Первый CI run 40645561652 остановился при установке отсутствующего в Ubuntu пакета клиента 17, до запуска тестов. Исправлено использованием официального PostgreSQL 17 job-контейнера с подходящими клиентами; повторный полный прогон прошёл.
 - Это подтверждает синтетический restore прикладной схемы и инструментов. Эксплуатационное восстановление Supabase с настоящей схемой Auth, SMTP и реальными настройками провайдера не выполнялось; пункты MVP остаются открытыми.
@@ -255,7 +255,7 @@
 
 Actual executable head `b835de8f549acf7f4afcdbf58ba7bf7abb54f9c4`, tree
 `743afc0467112449525e3106e3d245b6f23c0d6e`;
-[run41247954513/job124675216380](https://github.com/kredavto/JobMatch-AI/actions/runs/41247954513/job/124675216380).
+[run41247954513/job124675216380](https://github.com/kredavto/JobHelp-AI/actions/runs/41247954513/job/124675216380).
 16/16 actual positive-token stop responses, 1,074 tokens; 0/16 gold passes,
 14 provenance failures and 2 graded mismatches. Runtime success is not acceptance.
 [Complete unchanged original report](evaluation/adaptation/results/20261031-exact-main.md)

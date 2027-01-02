@@ -34,7 +34,7 @@ def validate_pin(value, slot='baseline'):
 def approved():
     return (os.environ.get('CI') == 'true' and os.environ.get('GITHUB_ACTIONS') == 'true'
             and os.environ.get('JOBMATCH_AI_CPU_DIAGNOSTIC') == 'true'
-            and os.environ.get('GITHUB_REPOSITORY') == 'kredavto/JobMatch-AI'
+            and os.environ.get('GITHUB_REPOSITORY') == 'kredavto/JobHelp-AI'
             and os.environ.get('JOBMATCH_REPOSITORY_VISIBILITY') == 'public')
 
 

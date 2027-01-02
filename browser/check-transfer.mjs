@@ -151,10 +151,10 @@ await p.locator('input[type=file]').setInputFiles({name:'resume.txt',mimeType:'t
 const button=name=>p.getByRole('button',{name,exact:true});
 async function returnFromDesktop(){
   await p.frameLocator('iframe').getByText('Test desktop').waitFor();
-  await button('← Вернуться в JobMatch').click();
+  await button('← Вернуться в JobHelp').click();
 }
 if(cloud){
-  await button('Открыть hh.ru в JobMatch').click();
+  await button('Открыть hh.ru в JobHelp').click();
   await returnFromDesktop();
 }
 await button('Загрузить мои резюме').click().catch(async e=>{console.error((await p.locator('body').innerText()).slice(-600));throw e});

@@ -34,7 +34,7 @@ async function page(url:URL,signal:AbortSignal):Promise<{status:number;location?
  if(!addresses.length||addresses.some(a=>!publicIPv4(a.address)))throw new UserError('Эта ссылка недоступна для загрузки.',400);
  const address=addresses[0].address;
  return new Promise((resolve,reject)=>{
-  const request=httpsRequest(url,{method:'GET',signal,headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'JobMatch/1.0 (+https://github.com/kredavto/JobMatch-AI)','Accept-Encoding':'identity'},lookup:(_hostname,_options,callback)=>{callback(null,[{address,family:4}]);}},response=>{
+  const request=httpsRequest(url,{method:'GET',signal,headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'JobHelp/1.0 (+https://github.com/kredavto/JobHelp-AI)','Accept-Encoding':'identity'},lookup:(_hostname,_options,callback)=>{callback(null,[{address,family:4}]);}},response=>{
    const status=response.statusCode??502;
    if([301,302,303,307,308].includes(status)){response.resume();resolve({status,location:response.headers.location,html:''});return;}
    if(status!==200||!/^text\/html|^application\/xhtml\+xml/i.test(response.headers['content-type']??'')){response.destroy();reject(new UserError(status===403||status===401?'Сайт ограничивает автоматическое чтение этой вакансии. Выберите доступную публичную ссылку.':'Не удалось прочитать вакансию по ссылке.',502));return;}

@@ -48,7 +48,7 @@ function desktopAllowed(req){
   return req.headers.host===url.host && (tickets.get(key)??0)>Date.now();
 }
 const server=http.createServer((req,res)=>{
-  if(!allowed(req,url))return res.writeHead(401,{'WWW-Authenticate':'Basic realm="Private JobMatch"','Cache-Control':'no-store'}).end();
+  if(!allowed(req,url))return res.writeHead(401,{'WWW-Authenticate':'Basic realm="Private JobHelp"','Cache-Control':'no-store'}).end();
   delete req.headers.authorization;
   if(req.url.startsWith('/desktop/')){
     res.setHeader('Content-Security-Policy',"frame-ancestors 'self'");

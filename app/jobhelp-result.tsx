@@ -1,6 +1,6 @@
 import HHAssistant from './hh-assistant';
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
-import {JobIcon} from './jobmatch-icons';
+import {JobIcon} from './jobhelp-icons';
 import {HH_RESUMES} from './hh-guided-handoff';
 import {copyResultText} from '../mvp/copy-text';
 import {httpsVacancyUrl, isHHVacancy} from '../mvp/link-file-flow';
@@ -89,7 +89,7 @@ export function ResultPanel({result, originalResume, vacancy, onReset}: {
       if (controller.signal.aborted) return;
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = `jobmatch-resume.${format}`;
+      link.download = `jobhelp-resume.${format}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     } catch {
@@ -173,6 +173,6 @@ export function ResultPanel({result, originalResume, vacancy, onReset}: {
     </section>}
     {destinationIsHH && <div hidden={!resumeTab}><HHAssistant key={destination} originalResume={originalResume} result={result} vacancy={destination}/></div>}
     {copyLetterAndOpen && <p className="job-result-note">В форме отклика на hh.ru выберите сохранённое резюме и вставьте письмо.</p>}
-    <p className="job-result-note">Проверьте факты и цифры перед отправкой: JobMatch расставляет акценты, но не придумывает опыт.</p>
+    <p className="job-result-note">Проверьте факты и цифры перед отправкой: JobHelp расставляет акценты, но не придумывает опыт.</p>
   </>;
 }

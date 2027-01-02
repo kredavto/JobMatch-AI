@@ -1,6 +1,6 @@
 /* Only public, fixed assets enter Cache Storage. No API, document or draft caching. */
 const buildId = new URL(self.location.href).searchParams.get('buildId') || 'development';
-const CACHE = 'jobmatch-public-' + buildId;
+const CACHE = 'jobhelp-public-' + buildId;
 const ASSETS = [
   '/offline.html', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
   '/apple-touch-icon.png', '/manifest.webmanifest', '/brand/ar-mono.webp', '/brand/ar-lockup.webp',
@@ -11,7 +11,7 @@ self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(path => new Request(path, {credentials: 'omit', cache: 'reload'})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('jobmatch-public-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => (key.startsWith('jobhelp-public-') || key.startsWith('jobmatch-public-')) && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', event => {
   const request = event.request;

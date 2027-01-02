@@ -24,6 +24,6 @@ const transfer = createAssistant(page);
 const serve=assistantHandler(origin,token,transfer,withVacancyImport(origin,handle));
 const server=remote ? https.createServer({key:readFileSync(process.env.JOBMATCH_TLS_KEY),cert:readFileSync(process.env.JOBMATCH_TLS_CERT)},serve) : http.createServer(serve);
 server.listen(Number(url.port||443),remote ? process.env.JOBMATCH_BIND || url.hostname : '127.0.0.1',()=>{
-  console.log('Личная ссылка для JobMatch. Не пересылайте её другим людям.\n'+origin+'/#hh-agent='+token);
+  console.log('Личная ссылка для JobHelp. Не пересылайте её другим людям.\n'+origin+'/#hh-agent='+token);
 });
 browser.on('disconnected',()=>server.close(()=>process.exit(0)));

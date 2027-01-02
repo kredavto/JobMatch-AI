@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 
 const production='https://jobmatch-ai-phi.vercel.app';
 
-// Use the deployed JobMatch importer in a fresh context. No applicant session,
+// Use the deployed JobHelp importer in a fresh context. No applicant session,
 // clipboard contents, tracking parameters or local helper tokens leave the Mac.
 export async function cloudVacancy(url, signal) {
   if(!/^https:\/\/hh\.ru\/vacancy\/\d{1,15}$/.test(url)) throw Error('Invalid vacancy');

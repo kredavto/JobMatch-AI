@@ -1,7 +1,7 @@
 # Optional AI wording in the local vacancy result
 
 After adapting a selected file to a vacancy locally, optionally create an AI
-draft under the account pilot. JobMatch sends only the previously consented
+draft under the account pilot. JobHelp sends only the previously consented
 resume payload to the provider, not the vacancy, skills, or result. The output
 is a separate wording proposal, not vacancy-aware generation.
 

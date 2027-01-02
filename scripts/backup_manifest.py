@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only fingerprints of a restored JobMatch database. No row data is saved."""
+"""Read-only fingerprints of a restored JobHelp database. No row data is saved."""
 import argparse
 import hashlib
 import json

@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   diagnostic:
-    if: github.repository == 'kredavto/JobMatch-AI' && github.event.repository.private == false && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository == 'kredavto/JobHelp-AI' && github.event.repository.private == false && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -61,7 +61,7 @@ jobs:
           container_name="jobmatch-adaptation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           trap 'docker rm -f "$container_name" >/dev/null 2>&1 || true' EXIT
           set +e
-          timeout --signal=TERM --kill-after=10s 900s docker run --name "$container_name" --rm --init --network none --read-only --cap-drop ALL --security-opt no-new-privileges --cpus 4 --memory 4g --memory-swap 4g --pids-limit 128 --tmpfs /tmp:rw,noexec,nosuid,size=64m --user 1000:1000 -v "$GITHUB_WORKSPACE:/app:ro" -v "$OWNED_ROOT/model:/model:ro" -e CI=true -e GITHUB_ACTIONS=true -e JOBMATCH_AI_CPU_DIAGNOSTIC=true -e GITHUB_REPOSITORY=kredavto/JobMatch-AI -e JOBMATCH_REPOSITORY_VISIBILITY=public -e NODE_ENV=test -e JOBMATCH_EVAL_HEAD="$(git rev-parse HEAD)" -e JOBMATCH_AI_CPU_IMAGE_ID="$IMAGE_ID" "$IMAGE_ID" | tee "$OWNED_ROOT/run.log"
+          timeout --signal=TERM --kill-after=10s 900s docker run --name "$container_name" --rm --init --network none --read-only --cap-drop ALL --security-opt no-new-privileges --cpus 4 --memory 4g --memory-swap 4g --pids-limit 128 --tmpfs /tmp:rw,noexec,nosuid,size=64m --user 1000:1000 -v "$GITHUB_WORKSPACE:/app:ro" -v "$OWNED_ROOT/model:/model:ro" -e CI=true -e GITHUB_ACTIONS=true -e JOBMATCH_AI_CPU_DIAGNOSTIC=true -e GITHUB_REPOSITORY=kredavto/JobHelp-AI -e JOBMATCH_REPOSITORY_VISIBILITY=public -e NODE_ENV=test -e JOBMATCH_EVAL_HEAD="$(git rev-parse HEAD)" -e JOBMATCH_AI_CPU_IMAGE_ID="$IMAGE_ID" "$IMAGE_ID" | tee "$OWNED_ROOT/run.log"
           statuses=("${PIPESTATUS[@]}")
           status=${statuses[0]}
           if [ "${statuses[1]}" != 0 ]; then status=2; fi

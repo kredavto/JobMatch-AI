@@ -1,15 +1,15 @@
 import type {Metadata, Viewport} from 'next';
 import Connectivity from './connectivity';
-import './jobmatch-fonts.css';
+import './jobhelp-fonts.css';
 import './globals.css';
-import './jobmatch.css';
+import './jobhelp.css';
 
 export const metadata: Metadata = {
-  title: 'JobMatch — резюме под вашу вакансию',
+  title: 'JobHelp — резюме под вашу вакансию',
   description: 'Выберите файл резюме и добавьте ссылку на вакансию. Подготовьте адаптированное резюме и сопроводительное письмо для ручного отклика на hh.ru.',
   manifest: '/manifest.webmanifest',
-  applicationName: 'JobMatch',
-  appleWebApp: {capable: true, title: 'JobMatch', statusBarStyle: 'default'},
+  applicationName: 'JobHelp',
+  appleWebApp: {capable: true, title: 'JobHelp', statusBarStyle: 'default'},
   icons: {icon: '/icon-192.png', apple: '/apple-touch-icon.png'},
   other: {'apple-mobile-web-app-capable': 'yes'},
 };

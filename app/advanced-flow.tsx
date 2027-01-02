@@ -131,8 +131,8 @@ export default function Home() {
 
   return <div className="mvp-shell">
     <header className="topbar">
-      <div className="brand" aria-label="JobMatch"><span className="brand-mark"><Icon name="spark"/></span>Job<span>Match</span></div>
-      <span className="header-note"><span className="status-dot"/>Без аккаунта JobMatch</span>
+      <div className="brand" aria-label="JobHelp"><span className="brand-mark"><Icon name="spark"/></span>Job<span>Help</span></div>
+      <span className="header-note"><span className="status-dot"/>Без аккаунта JobHelp</span>
     </header>
     <main id="main-content">
       <InstallPrompt/>
@@ -190,6 +190,6 @@ export default function Home() {
       }:undefined}/>}
       <LocalVersionReview draft={result&&resume?{name:resume.filename,source:resume.text,title:result.title,text:result.text,coverLetter:result.coverLetter}:null}/>
     </main>
-    <footer><Link href="/workspace/versions">Рабочее пространство</Link><span>JobMatch <span className="footer-dot">·</span> Меньше рутины. Больше возможностей.</span><span>Профили сохраняются только в этом браузере по вашей команде. Отдельные версии сохраняются только по вашей команде; без сохранения результат остаётся во вкладке.</span></footer>
+    <footer><Link href="/workspace/versions">Рабочее пространство</Link><span>JobHelp <span className="footer-dot">·</span> Меньше рутины. Больше возможностей.</span><span>Профили сохраняются только в этом браузере по вашей команде. Отдельные версии сохраняются только по вашей команде; без сохранения результат остаётся во вкладке.</span></footer>
   </div>;
 }

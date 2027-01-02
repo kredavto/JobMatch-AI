@@ -9,7 +9,7 @@ An existing repository workflow (`app-checks.yml`, standard Ubuntu 24.04, conten
 
 ## Verified CI result
 
-Run [44430140577](https://github.com/kredavto/JobMatch-AI/actions/runs/44430140577), job 135245119719, commit 9d1c0445febdd35d1eebc5cfa0d1fa84264dc97f: SUCCESS. Lint, typecheck, build and 214 selected MVP unit tests passed. All **17 Playwright E2E tests passed (7.6 seconds)**, including:
+Run [44430140577](https://github.com/kredavto/JobHelp-AI/actions/runs/44430140577), job 135245119719, commit 9d1c0445febdd35d1eebc5cfa0d1fa84264dc97f: SUCCESS. Lint, typecheck, build and 214 selected MVP unit tests passed. All **17 Playwright E2E tests passed (7.6 seconds)**, including:
 
 - Synthetic profile save/reload/selection/adaptation/edit/delete at the default desktop viewport.
 - 390×844: unsaved text disappears on reload; no horizontal overflow.

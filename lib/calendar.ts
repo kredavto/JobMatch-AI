@@ -12,7 +12,7 @@ function fold(line:string){let result='',size=0;for(const char of line){const by
 function stamp(date:Date){const s=date.toISOString();if(!/^\d{4}-/.test(s))throw new Error('Дата вне допустимого диапазона');return s.replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');}
 export function calendarFile(input:CalendarEvent){
  const e=event.parse(input);const end=new Date(e.start.getTime()+e.minutes*60000);
- const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//JobMatch AI//Reminders//RU','CALSCALE:GREGORIAN','BEGIN:VEVENT',`UID:${e.uid}@jobmatch.local`,`DTSTAMP:${stamp(e.created)}`,`DTSTART:${stamp(e.start)}`,`DTEND:${stamp(end)}`,'CLASS:PRIVATE',`SUMMARY:${escapeText(e.title)}`,`DESCRIPTION:${escapeText(e.description)}`];
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//JobHelp AI//Reminders//RU','CALSCALE:GREGORIAN','BEGIN:VEVENT',`UID:${e.uid}@jobhelp.local`,`DTSTAMP:${stamp(e.created)}`,`DTSTART:${stamp(e.start)}`,`DTEND:${stamp(end)}`,'CLASS:PRIVATE',`SUMMARY:${escapeText(e.title)}`,`DESCRIPTION:${escapeText(e.description)}`];
  if(e.alarm)lines.push('BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT15M',`DESCRIPTION:${escapeText(e.title)}`,'END:VALARM');
  return [...lines,'END:VEVENT','END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
 }
