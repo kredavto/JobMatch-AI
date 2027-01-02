@@ -35,3 +35,40 @@ it('evaluates individual sentences after screening the full resume section',asyn
   expect(await employerAnswers(resume,[question])).toEqual([]);
  }
 });
+const survey=[
+ 'Укажите причину увольнения с двух последних мест работы',
+ 'Есть ли у вас опыт личных продаж? Если да, какой?',
+ 'Есть ли опыт работы в ВЭД/Логистике. Если есть опыт, сколько лет?',
+ 'С какими программными продуктами вам приходилось работать?',
+ 'Что Вам больше всего НЕ НРАВИТСЯ в работе?',
+ 'Что Вам больше всего НРАВИТСЯ в работе?',
+ 'Опишите 5 Ваших сильных навыков и 5 качеств, над которыми, как Вы считаете, Вам необходимо поработать.'
+].map(text);
+it('matches a follow-up to its own topic, software and explicitly scoped tenure',async()=>{
+ const cv=['Встречи с заказчиками, прямые продажи оборудования предприятиям.',
+  'Работала в логистике 3 года.', 'Использовала Excel и Битрикс24.', 'Планирую изучить Python.'].join('\n');
+ const replies=await employerAnswers(cv,survey);
+ expect(replies.map(a=>[a.index,a.answer])).toEqual([
+  [1,'Да. В мои обязанности входили прямые продажи оборудования предприятиям.'],
+  [2,'Работала в логистике 3 года.'],[3,'Excel, Битрикс24.']
+ ]);
+});
+it('does not equate total tenure with tenure in a particular field',async()=>{
+ const cv='Опыт работы 15 лет. Сопровождал клиентов по вопросам ВЭД.';
+ const replies=await employerAnswers(cv,survey);
+ expect(replies.map(a=>a.index)).toEqual([2]);
+ expect(replies[0].answer).toContain('ВЭД');
+ expect(replies[0].answer).not.toContain('15');
+});
+it('rejects unrelated follow-ups, denials, other sales specialties and unknown tools',async()=>{
+ const questions=['Есть ли опыт личных продаж? Назовите адрес?', 'Есть ли опыт личных продаж? Какой у вас оклад?', 'Есть ли опыт личных продаж недвижимости? Если да, какой?'].map(text);
+ expect(await employerAnswers('Прямые продажи оборудования.',questions)).toEqual([]);
+ expect(await employerAnswers('Не занималась прямыми продажами. Не работала с Excel. Общий стаж 7 лет.',survey)).toEqual([]);
+});
+it('recognizes duration follow-ups across domains and does not invent an unrelated answer',async()=>{
+ const q=text('Есть ли у вас опыт работы в страховании? Если да, сколько лет?');
+ const cv='Работал в страховании 4 года.';
+ expect((await employerAnswers(cv,[q]))[0].answer).toBe(cv);
+ expect(await employerAnswers('Работал в логистике 8 лет.',[q])).toEqual([]);
+ expect(await employerAnswers('Обучал сотрудников прямым продажам. Команда выполняла прямые продажи.',survey)).toEqual([]);
+});

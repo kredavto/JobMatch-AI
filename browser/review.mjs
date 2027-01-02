@@ -183,7 +183,9 @@ async function inspectQuestions(p,letter,valid){
           }
           const text=parts.join(' ').replace(/\s+/g,' ').trim();
           if(text&&prompt.test(text)){
-            if(text.length>500||(text.match(/\?/g)||[]).length>1)return null;
+            // One field can have a question and a follow-up. Keep both
+            // so the answer policy can check the entire prompt.
+            if(text.length>500)return null;
             label=text;
             break;
           }

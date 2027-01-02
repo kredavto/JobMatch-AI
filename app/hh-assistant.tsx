@@ -103,8 +103,12 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
             if(!reply.ok)throw Error();
             filled=(await reply.json()).filled??[];
           }
-          setReport(['Заполнено вопросов — '+filled.length+' из '+questions.length,...questions.map((q:{label:string},i:number)=>
-            q.label+' — '+(filled.includes(i)?answers.find(a=>a.index===i)?.answer:'Нужен ваш ответ'))]);
+          setReport(['Заполнено вопросов — '+filled.length+' из '+questions.length,...questions.map((q:{label:string},i:number)=>{
+            const item=answers.find(a=>a.index===i);
+            if(!item)return q.label+' — Нужен ваш ответ';
+            if(!filled.includes(i))return q.label+' — Вставка не подтверждена. Проверьте поле на hh.ru.';
+            return q.label+' — '+item.answer+(item.partial?' Уточните стаж перед отправкой.':'');
+          })]);
         }else setReport([result.request?.answer&&letter.includes(result.request.answer)?'Ответ из резюме включён в письмо. Дополнительных полей на этом шаге нет.':data.notice?'hh.ru упоминает вопросы работодателя, но доступных полей на этом шаге нет. Кнопка «Откликнуться» не нажата.':'На этом шаге нет доступных полей вопросов.']);
         if(cloud)openDesktop();
       }
