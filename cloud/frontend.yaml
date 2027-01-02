@@ -1,5 +1,5 @@
-# Optional standalone Next.js UI for rolling releases. Route only / and
-# /_next/* here. Keep API, desktop and /local-hh on the jobmatch service.
+# Rolling updates for /, /_next/static/ and POST /api/mvp/adapt only.
+# Keep other APIs, desktop and /local-hh on the jobmatch service.
 services:
   frontend:
     image: jobmatch:runtime
