@@ -62,7 +62,7 @@ await context.route('**/*',async r=>{
       '<div><span><button data-qa="resume-download-button"></button></span><span><button onclick="document.querySelector(\'[data-qa=resume-delete-button]\').hidden=false"><svg><path/><path/><path/></svg></button></span></div>':
       '<button onclick="this.nextElementSibling.hidden=false">Ещё</button>';
     body='<h1>Профиль '+Number(id)+'</h1>'+menu+
-      (name==='Android emulation'?`<button data-qa="resume-delete-button" hidden onclick="document.querySelector('dialog').showModal()">Удалить</button><dialog>Удалить резюме?<button onclick="${go}">Удалить</button></dialog>`:
+      (name==='Android emulation'?`<button data-qa="resume-delete-button" hidden onclick="document.querySelector('dialog').showModal()">Удалить</button><dialog>Удалить резюме?<button>Просто скрыть от всех</button><button onclick="${go}">Удалить навсегда</button></dialog>`:
       `<button hidden onclick="if(confirm('Удалить резюме?'))${go}">Удалить резюме</button>`);
   }else if(full&&u.pathname.startsWith('/remove/')){
     deleted.push(u.pathname.slice(8));

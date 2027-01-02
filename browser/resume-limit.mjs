@@ -121,7 +121,7 @@ export async function deleteSelected(page,state,target,{load,onHH}){
       .filter({visible:true,hasText:deletion});
     if(!accepted&&correctPage()&&await modal.waitFor({timeout:3000}).then(()=>true,()=>false)){
       if(!correctPage()||accepted)throw Error('wrong resume');
-      const confirmation=buttons(modal,deleteLabel);
+      const confirmation=buttons(modal,deleteLabel).or(modal.getByRole('button',{name:'Удалить навсегда',exact:true}));
       await checkAction(confirmation);
       await confirmation.click({timeout:4000});
     }
