@@ -139,3 +139,37 @@ test('keyboard share without paste event shows description after a temporary out
   await expect(page.getByText(text)).toBeVisible();
   expect(attempts).toBe(2);
 });
+
+test('improves a pasted resume locally, keeps the original and uses only the approved edit', async ({page}) => {
+  await page.setViewportSize({width: 360, height: 800});
+  const outgoing: string[] = [];
+  page.on('request', request => { if (request.method() === 'POST') outgoing.push(request.url()); });
+  await page.goto('/', {waitUntil:'networkidle'});
+  const button = (name:string) => page.getByRole('button', {name, exact:true});
+  await button('Улучшить резюме').click();
+  await expect(page.getByLabel('Ссылка на вакансию')).toHaveCount(0);
+  await button('Вставить текст резюме').click();
+  const source = 'Ирина Волкова\nАналитик\nКоммуникабельная.\nПринимала участие в планировании бюджета.';
+  await page.getByLabel('Исходный текст резюме').fill(source);
+  await button('Проверить текст').click();
+  const editor = page.getByLabel('Текст улучшенного резюме');
+  await expect(editor).toHaveValue(/Участвовала в планировании/u);
+  await page.getByText('Замените общее качество примером').click();
+  await button('К фрагменту').click();
+  await expect(editor).toBeFocused();
+  await page.keyboard.insertText('Внедрила систему учёта затрат.');
+  await expect(page.getByText('Замените общее качество примером')).toHaveCount(0);
+  await button('Оригинал').click();
+  await expect(page.locator('.improve-original')).toHaveText(source);
+  await button('Черновик').click();
+  const approved = await editor.inputValue();
+  expect(approved).toContain('Внедрила систему учёта затрат.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  expect(outgoing).toEqual([]);
+  await button('Использовать для вакансии').click();
+  await button('Вставить текст').click();
+  await page.getByLabel('Текст вакансии').fill('Финансовый аналитик\nПланирование бюджета компании, контроль затрат.');
+  await button('Применить текст').click();
+  await page.getByText('Посмотреть исходное резюме').click();
+  await expect(page.locator('.job-original-resume p')).toHaveText(approved);
+});
