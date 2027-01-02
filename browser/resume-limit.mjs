@@ -36,6 +36,20 @@ export function sameList(before,after){
   return before.length===after.length&&before.every(row=>after.some(item=>item.id===row.id&&item.title===row.title));
 }
 
+// A successful delete can precede a fresh listing. Only repeat the read.
+// A different change, an expired login or a second failure stops publication.
+export async function verifyRemoval(read,before,survivors){
+  let rows;
+  try{
+    rows=await read();
+  }catch(error){
+    if(error.message==='login')throw error;
+  }
+  if(!rows||sameList(before,rows))rows=await read();
+  if(!sameList(survivors,rows))throw Error('list changed');
+  return rows;
+}
+
 export async function offerRemoval(state,rows,{id,title,about,vacancy},page){
   const choices=[];
   for(const row of rows){

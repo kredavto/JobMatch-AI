@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {creationDate,offerRemoval,consumeRemoval,sameList} from './resume-limit.mjs';
+import {creationDate,offerRemoval,consumeRemoval,sameList,verifyRemoval} from './resume-limit.mjs';
 import {createAssistant} from './transfer.mjs';
 
 assert.equal(creationDate('1 марта 2022'), '2022-03-01');
@@ -38,6 +38,21 @@ assert(sameList(rows,[...rows].reverse()));
 assert(!sameList(rows,rows.slice(1)));
 assert(!sameList(rows,rows.map((r,i)=>i===8?{...r,title:'Изменено'}:r)));
 assert(!sameList(rows.slice(1),rows.slice(0,-1)));
+const survivors=rows.slice(1);
+for(const first of [rows,Error('timeout')]){
+  let reads=0;
+  const result=await verifyRemoval(async()=>{
+    if(++reads===2)return survivors;
+    if(first instanceof Error)throw first;
+    return first;
+  },rows,survivors);
+  assert.equal(result,survivors);
+  assert.equal(reads,2);
+}
+let reads=0;
+await assert.rejects(verifyRemoval(async()=>{reads++;return rows.slice(0,-1);},rows,survivors));
+assert.equal(reads,1);
+await assert.rejects(verifyRemoval(async()=>{throw Error('timeout');},rows,survivors));
 rows[5].card.evaluate=async()=>['2014-12-01'];
 assert.equal((await propose()).suggested,null);
 rows[5].card.evaluate=async()=>[];

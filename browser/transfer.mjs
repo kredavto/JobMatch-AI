@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {stat} from 'node:fs/promises';
 // Load the matching removal logic when the cloud session reloads this module.
-const {offerRemoval,consumeRemoval,deleteSelected,sameList}=await import('./resume-limit.mjs'+new URL(import.meta.url).search);
+const {offerRemoval,consumeRemoval,deleteSelected,sameList,verifyRemoval}=await import('./resume-limit.mjs'+new URL(import.meta.url).search);
 const profile='https://hh.ru/applicant/resumes/';
 const clean=s=>s.replace(/\s+/gu,' ').trim();
 const by=(p,role,name)=>p.getByRole(role,{name,exact:typeof name==='string'});
@@ -265,8 +265,7 @@ export function createAssistant(p,state={}){
         delete state.job;
         try{
           await deleteSelected(p,state,target,{load,onHH});
-          rows=await cards(p);
-          if(!sameList(survivors,rows))throw Error('list changed');
+          rows=await verifyRemoval(()=>cards(p),rows,survivors);
         }catch{
           return reset('Не удалось подтвердить удаление выбранного резюме и сохранность остальных. Проверьте список на hh.ru. Копия не создана.');
         }
