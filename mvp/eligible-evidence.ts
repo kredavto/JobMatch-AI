@@ -42,7 +42,7 @@ const excludedHeading=/^(?:желаемые навыки|навыки для и�
 const targetHeading=/^(?:цель|желаемая должность|career objective|desired position)\s*[:：]?$/iu;
 const targetField=/^(?:цель|желаемая должность|career objective|desired position)\s*[:：]\s*\S/iu;
 const resumeHeading=/^(?:опыт(?: работы)?|профессиональный опыт|навыки|ключевые навыки|образование|сертификаты|достижения|проекты|experience|work experience|skills|education|certifications|achievements|projects)\s*[:：]?$/iu;
-export function eligibleEvidence(source:string):Set<string>{
+export function eligibleEvidence(source:string,scope:'line'|'sentence'='line'):Set<string>{
  const eligible=new Set<string>();let excludedSection=false,skipTarget=false;
  for(const raw of source.replace(/\r\n?/g,'\n').split('\n')){
   const line=raw.trim(),normalized=line.normalize('NFKC').replaceAll('ё','е');
@@ -52,8 +52,13 @@ export function eligibleEvidence(source:string):Set<string>{
   if(excludedHeading.test(normalized)){excludedSection=true;continue;}
   if(resumeHeading.test(normalized)){excludedSection=false;continue;}
   if(!line||excludedSection||contact.test(normalized)||instruction.test(normalized))continue;
-  const passage=eligiblePart(line,normalized);
-  if(passage)eligible.add(passage);
+  // Keep section, instruction and contact checks on the full line. A denial in
+  // one sentence should not discard a separate achievement in the same paragraph.
+  const parts=scope==='sentence'?line.split(/(?<=[.!?])\s+(?=[А-ЯЁA-Z])/u):[line];
+  for(const part of parts){
+   const passage=eligiblePart(part,part.normalize('NFKC').replaceAll('ё','е'));
+   if(passage)eligible.add(passage);
+  }
  }
  return eligible;
 }

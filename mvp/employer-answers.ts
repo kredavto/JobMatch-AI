@@ -1,4 +1,5 @@
 import {eligibleEvidence} from './eligible-evidence';
+import {rankEvidence} from './minilm';
 import type {BrowserModel} from './resume-editor';
 
 export type Question={label:string;kind:string;options:string[]};
@@ -28,19 +29,57 @@ async function pick(label:string,facts:string[],model:BrowserModel|undefined,sig
   }catch{return facts[0];}finally{session?.destroy();}
 }
 
+// Accept only an explicit, per-draft amount for an unqualified salary question.
+// Do not guess net/gross, currency conversions or a salary from prior employment.
+const salaryPrompt=/^(?:(?:какие|каковы|укажите|назовите) )?(?:ваши )?(?:зарплатные ожидания|ожидания по (?:зарплате|заработной плате|доходу)|желаемая зарплата)[?.! :*]*$/iu;
+const amount=/^(?:от )?(?:[1-9]\d{0,2}(?: \d{3}){1,2}|[1-9]\d{2,8})(?: (?:рублей|руб\.?|₽))?$/iu;
+export function validSalary(value:string){return amount.test(value.trim().replace(/\s+/gu,' '));}
+
+function experienceFacts(source:string){
+  const facts=new Set<string>();
+  for(const sentence of eligibleEvidence(source,'sentence')){
+    const fact=sentence.replace(/^достижения:\s*/iu,'').trim();
+    // Business revenue is not the applicant's personal salary.
+    if(fact.length<4||fact.length>420||blocked.test(fact.replace(/по доходам от /giu,'по поступлениям от '))||/[?@]|\d{7,}/u.test(fact))continue;
+    facts.add(fact);
+  }
+  return [...facts];
+}
+
+// Match the inflected noun without confusing it with "сетевой" or "сеттинг".
+function experienceKey(text:string){
+  return text.replace(/(?<!\p{L})сет(?:ь|и|ей|ью|ям|ями|ях)(?!\p{L})/giu,'сеть');
+}
+
 export async function employerAnswers(source:string,questions:Question[],
-  model=(globalThis as typeof globalThis & {LanguageModel?:BrowserModel}).LanguageModel){
-  const facts=[...eligibleEvidence(source)].filter(line=>line.length<=420&&!blocked.test(line)&&!/[?@]|\d{7,}/u.test(line));
-  const signal=AbortSignal.timeout(8000);
+  model=(globalThis as typeof globalThis & {LanguageModel?:BrowserModel}).LanguageModel,salary=''){
+  const facts=experienceFacts(source);
+  const signal=AbortSignal.timeout(30000);
   const answers=[];
+  let usedSalary=false;
   for(const [index,{label,kind,options}] of questions.entries()){
+    if(!usedSalary&&kind==='text'&&validSalary(salary)&&salaryPrompt.test(label.trim().replace(/\s+/gu,' '))){
+      answers.push({index,answer:salary.trim(),evidence:salary.trim()});
+      usedSalary=true;
+      continue;
+    }
     if(blocked.test(label)||/\d|сколько|стаж|лет(?![а-я])|когда|дат[ау]|размер|уровень|как бы|если бы|как вы поступ/iu.test(label))continue;
     if(!/опыт|работа[лйте]|навык|владе|умен|знаете|занимал|обязанност|достижени|результат|привлек|руководил|проводил|управлял|образовани|продавал/iu.test(label))continue;
-    const candidates=facts.filter(f=>matches(label,f)).sort((a,b)=>a.length-b.length).slice(0,6);
+    const namesNetworks=/с какими (?:региональными )?сетями/iu.test(label);
+    const candidates=facts.filter(f=>matches(experienceKey(label),experienceKey(f))).sort((a,b)=>a.length-b.length).slice(0,6);
     if(!candidates.length)continue;
-    const evidence=await pick(label,candidates,model,signal);
+    const best=!model&&candidates.length>1?await rankEvidence(label,candidates,signal):undefined;
+    const evidence=best===undefined?await pick(label,candidates,model,signal):candidates[best];
     if(!evidence)continue;
     let answer=evidence;
+    // Keep internal branch experience distinct from commercial partnerships.
+    if(namesNetworks&&/региональной сети банка/iu.test(evidence)){
+      if(kind!=='text'||!/офис|отделени|филиал/iu.test(evidence))continue;
+      const size=evidence.match(/среди всех (\d{1,5}) офисов региональной сети банка/iu)?.[1];
+      answer=size?'Мой опыт связан с региональной сетью банка, в составе которой было '+size+' офисов.':
+        'Мой опыт связан с региональной сетью банка. '+evidence[0].toUpperCase()+evidence.slice(1);
+      if(answer.length>420)continue;
+    }
     if(kind==='radio'||kind==='select'){
       if(!/(?:проводил|осуществлял|работал|руководил|организовал|управлял|привлек|отвечал|использовал|владею|опыт|вел |вёл |занимал)/iu.test(evidence)||options.length!==2||!options.includes('Да')||!options.includes('Нет')||
         !/есть ли|имеете ли|работали ли|проводили ли|владеете ли/iu.test(label))continue;
