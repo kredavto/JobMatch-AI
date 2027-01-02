@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {stat} from 'node:fs/promises';
-import {offerRemoval,consumeRemoval,deleteSelected,sameList} from './resume-limit.mjs';
+// Load the matching removal logic when the cloud session reloads this module.
+const {offerRemoval,consumeRemoval,deleteSelected,sameList}=await import('./resume-limit.mjs'+new URL(import.meta.url).search);
 const profile='https://hh.ru/applicant/resumes/';
 const clean=s=>s.replace(/\s+/gu,' ').trim();
 const by=(p,role,name)=>p.getByRole(role,{name,exact:typeof name==='string'});
@@ -205,6 +206,7 @@ export function createAssistant(p,state={}){
   const attempts=state.attempts??=new Set();
   return async data=>{
     p.setDefaultTimeout(8000);
+    if(state.removal&&state.removal.page!==p)delete state.removal;
     if(process.env.JOBMATCH_ORIGIN && data.action==='watchConfirm')return watchConfirm(p,state);
     if(process.env.JOBMATCH_ORIGIN && data.action==='answerConfirm'){
       const prompt=state.prompt;
@@ -271,7 +273,7 @@ export function createAssistant(p,state={}){
         state.listed=survivors;
         data={...data,action:'start'};
       }else if(rows.length>=20){
-        if(rows.length===20&&process.env.JOBMATCH_ORIGIN)return offerRemoval(state,rows,data);
+        if(rows.length===20&&process.env.JOBMATCH_ORIGIN)return offerRemoval(state,rows,data,p);
         return reset('Достигнут лимит аккаунта. Освободите место на hh.ru и обновите список.');
       }
       const source=rows.find(row=>row.id===id);

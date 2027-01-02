@@ -58,8 +58,11 @@ await context.route('**/*',async r=>{
   else if(full&&u.pathname.startsWith('/resume/')&&/^\d+$/.test(u.pathname.slice(8))){
     const id=u.pathname.slice(8);
     const go="location.href='/remove/"+id+"'";
-    body='<h1>Профиль '+Number(id)+'</h1><button onclick="this.nextElementSibling.hidden=false">Ещё</button>'+
-      (name==='Android emulation'?`<button hidden onclick="document.querySelector('dialog').showModal()">Удалить</button><dialog>Удалить резюме?<button onclick="${go}">Удалить</button></dialog>`:
+    const menu=name==='Android emulation'?
+      '<div><span><button data-qa="resume-download-button"></button></span><span><button onclick="document.querySelector(\'[data-qa=resume-delete-button]\').hidden=false"><svg><path/><path/><path/></svg></button></span></div>':
+      '<button onclick="this.nextElementSibling.hidden=false">Ещё</button>';
+    body='<h1>Профиль '+Number(id)+'</h1>'+menu+
+      (name==='Android emulation'?`<button data-qa="resume-delete-button" hidden onclick="document.querySelector('dialog').showModal()">Удалить</button><dialog>Удалить резюме?<button onclick="${go}">Удалить</button></dialog>`:
       `<button hidden onclick="if(confirm('Удалить резюме?'))${go}">Удалить резюме</button>`);
   }else if(full&&u.pathname.startsWith('/remove/')){
     deleted.push(u.pathname.slice(8));
