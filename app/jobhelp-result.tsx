@@ -1,3 +1,4 @@
+import {downloadResume} from '../mvp/download-resume';
 import HHAssistant from './hh-assistant';
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {JobIcon} from './jobhelp-icons';
@@ -78,20 +79,7 @@ export function ResultPanel({result, originalResume, vacancy, onReset}: {
     setFeedback('');
     const timeout = setTimeout(() => controller.abort('timeout'), 30_000);
     try {
-      const expected = format === 'pdf' ? 'application/pdf'
-        : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-      const response = await fetch('/api/mvp/export', {
-        method: 'POST', headers: {'Content-Type': 'application/json'}, signal: controller.signal,
-        body: JSON.stringify({format, title: result.title, text: result.text}),
-      });
-      if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== expected) throw Error();
-      const blob = await response.blob();
-      if (controller.signal.aborted) return;
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `jobhelp-resume.${format}`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      await downloadResume(format, result.title, result.text, controller.signal);
     } catch {
       if (!controller.signal.aborted || controller.signal.reason === 'timeout') {
         setFeedback(`Не удалось скачать ${format.toUpperCase()}. Повторите попытку.`);

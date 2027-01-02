@@ -5,6 +5,7 @@ import {JobHelpFooter, JobHelpHeader} from './jobhelp-shell';
 import InstallPrompt from './install-prompt';
 import {JobIcon} from './jobhelp-icons';
 import {ResultPanel} from './jobhelp-result';
+import {ResumeEditor, ResumeSources} from './resume-improvement';
 import {httpsVacancyUrl, pastedVacancy, pastedVacancyLink, scheduleAdaptation, scheduleVacancy} from '../mvp/link-file-flow';
 import {parseResumeFile, RESUME_FILE_ACCEPT} from '../mvp/browser-resume-import';
 import {PROFILE_STORAGE_KEY, ProfileSchema, readProfiles, saveProfile, writeProfiles, type LocalProfile} from '../mvp/local-profiles';
@@ -29,6 +30,11 @@ export default function Home() {
   const [vacancyText, setVacancyText] = useState('');
   const [profiles, setProfiles] = useState<LocalProfile[]>([]);
   const [resume, setResume] = useState<LocalProfile | null>(null);
+  const [improve, setImprove] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const [edits, setEdits] = useState<string>();
+  const [approvedText, setApprovedText] = useState<string>();
   const [resumeStatus, setResumeStatus] = useState('');
   const [resumeError, setResumeError] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -37,6 +43,7 @@ export default function Home() {
   const [retry, setRetry] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const vacancyInput = useRef<HTMLInputElement>(null);
+  const editorHeading = useRef<HTMLHeadingElement>(null);
   const activeFile = useRef<AbortController | null>(null);
   const cancelVacancy = useRef<(() => void) | null>(null);
   const activePair = useRef('');
@@ -77,11 +84,11 @@ export default function Home() {
   }, [canonicalUrl, vacancyRetry]);
 
   useEffect(() => {
-    if (!resume || !vacancy || resumeStatus) return;
+    if (improve || !resume || !vacancy || resumeStatus) return;
     const key = JSON.stringify([resume.id, vacancy.key, retry]);
     if (activePair.current === key) return;
     activePair.current = key;
-    const cancel = scheduleAdaptation(resume.text, vacancy.data, {
+    const cancel = scheduleAdaptation(approvedText ?? resume.text, vacancy.data, {
       ready: setResult, failed: () => setAdaptError(true),
     });
     cancelAdaptation.current = cancel;
@@ -89,7 +96,7 @@ export default function Home() {
       cancel();
       if (activePair.current === key) activePair.current = '';
     };
-  }, [resume, vacancy, retry, resumeStatus]);
+  }, [resume, vacancy, retry, resumeStatus, improve, approvedText]);
 
   function clearResult() {
     cancelAdaptation.current?.();
@@ -133,11 +140,22 @@ export default function Home() {
     requestAnimationFrame(() => vacancyInput.current?.focus());
   }
 
+  function showEditor() {
+    requestAnimationFrame(() => {
+      editorHeading.current?.focus({preventScroll:true});
+      editorHeading.current?.scrollIntoView({block:'start'});
+    });
+  }
+
   function chooseProfile(profile: LocalProfile) {
     activeFile.current?.abort();
     activeFile.current = null;
     setResumeStatus('');
     setResumeError('');
+    setPasteOpen(false);
+    if (improve) showEditor();
+    setApprovedText(undefined);
+    if (resume?.id !== profile.id) setEdits(undefined);
     if (resume?.id !== profile.id || adaptError) {
       clearResult();
       setResume(profile);
@@ -148,6 +166,18 @@ export default function Home() {
     } catch {
       setResumeError('Не удалось запомнить профиль в браузере.');
     }
+  }
+
+  function usePaste() {
+    if (pasted.trim().length < 20 || resumeStatus) return;
+    clearResult();
+    setResumeError('');
+    setApprovedText(undefined);
+    setEdits(undefined);
+    setResume({id: crypto.randomUUID(), name: 'Вставленный текст', text: pasted.trim()});
+    setPasteOpen(false);
+    setPasted('');
+    showEditor();
   }
 
   async function importFile(file: File) {
@@ -163,7 +193,11 @@ export default function Home() {
       });
       if (controller.signal.aborted) return;
       const profile = {id: crypto.randomUUID(), name: filename.trim().slice(0, 100), sourceFilename: filename, text};
+      setEdits(undefined);
+      setApprovedText(undefined);
+      setPasteOpen(false);
       setResume(profile);
+      if (improve) showEditor();
       try {
         saveLastProfile(profile);
         const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -203,20 +237,28 @@ export default function Home() {
 
   const count = vacancy?.data.skills.length ?? 0;
   const skillWord = {one: 'навык', few: 'навыка', many: 'навыков', other: 'навыков'}[plurals.select(count) as 'one' | 'few' | 'many' | 'other'];
-  const adapting = !!(resume && vacancy && !resumeStatus && !adaptError && !result);
+  const adapting = !!(!improve && resume && vacancy && !resumeStatus && !adaptError && !result);
 
   return <div className="job-shell">
     <JobHelpHeader compact={!!result}/>
     <main id="main-content" className={result ? 'job-main job-main-result' : 'job-main'}>
-      {result && vacancy ? <ResultPanel result={result} originalResume={resume?.text} vacancy={vacancy.data} onReset={anotherVacancy}/> : <>
+      {result && vacancy ? <ResultPanel result={result} originalResume={approvedText ?? resume?.text} vacancy={vacancy.data} onReset={anotherVacancy}/> : <>
         <section className="job-intro">
-          <div className="job-eyebrow">Адаптация под вакансию</div>
-          <h1>Резюме под вакансию — <span>за два клика</span></h1>
-          <p>Вставьте ссылку на вакансию hh.ru и загрузите резюме. Дальше всё произойдёт само.</p>
+          <div className="job-modes" role="group" aria-label="Режим работы">
+            <button type="button" aria-pressed={!improve} onClick={() => setImprove(false)}>Под вакансию</button>
+            <button type="button" aria-pressed={improve} onClick={() => {clearResult(); setImprove(true);}}>Улучшить резюме</button>
+          </div>
+          {improve ? <>
+            <h1>Улучшить <span>резюме</span></h1>
+            <p>Загрузите файл или вставьте текст. JobHelp выделит результаты, упростит формулировки и подскажет, где добавить конкретику.</p>
+          </> : <>
+            <h1>Резюме под вакансию — <span>за два клика</span></h1>
+            <p>Вставьте ссылку на вакансию hh.ru и загрузите резюме. Дальше всё произойдёт само.</p>
+          </>}
           <InstallPrompt home/>
         </section>
 
-        <section className={`job-card ${vacancyStatus === 'loading' ? 'job-loading' : ''}`} aria-labelledby="job-vacancy">
+        {!improve && <section className={`job-card ${vacancyStatus === 'loading' ? 'job-loading' : ''}`} aria-labelledby="job-vacancy">
           <h2 id="job-vacancy"><b aria-hidden="true">1</b>Вакансия</h2>
           <div className="job-url">
             <JobIcon name="link"/>
@@ -269,10 +311,12 @@ export default function Home() {
               onChange={event => setVacancyText(event.target.value)}/>
             <button type="button" className="job-outline" disabled={vacancyText.trim().length < 20} onClick={applyText}>Применить текст</button>
           </div>
-        </section>
+        </section>}
 
         <section className="job-card" aria-labelledby="job-resume">
-          <h2 id="job-resume"><b aria-hidden="true">2</b>Резюме</h2>
+          <h2 id="job-resume"><b aria-hidden="true">{improve ? 1 : 2}</b>Резюме</h2>
+          {!improve && approvedText && <p className="improve-active" role="status">Выбран улучшенный текст.{' '}
+            <button className="job-text-button" onClick={() => setApprovedText(undefined)}>Вернуть оригинал</button></p>}
           <input type="file" ref={input} hidden accept={RESUME_FILE_ACCEPT} onChange={event => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
@@ -293,15 +337,33 @@ export default function Home() {
             </>)}</strong>
             <span>{resume && !resumeStatus ? 'Резюме загружено · выберите другой файл' : 'Word, PDF, PNG или TXT · до 10 МБ'}</span>
           </button>
+          {improve && <>
+            {resume && !resumeStatus && <button type="button" className="job-text-button improve-jump"
+              onClick={showEditor}>К результату проверки ↓</button>}
+            <button type="button" className="job-text-button improve-paste" aria-expanded={pasteOpen}
+              onClick={() => setPasteOpen(value => !value)}>{pasteOpen ? 'Свернуть' : 'Вставить текст резюме'}</button>
+            {pasteOpen && <div className="job-text-editor">
+              <textarea aria-label="Исходный текст резюме" rows={7} value={pasted} maxLength={100000}
+                placeholder="Вставьте резюме целиком, от 20 знаков" onChange={event => setPasted(event.target.value)}/>
+              <button type="button" className="job-outline" disabled={pasted.trim().length < 20 || !!resumeStatus} onClick={usePaste}>Проверить текст</button>
+            </div>}
+          </>}
           {profiles.length > 0 && <div className="job-profiles" aria-label="Сохранённые резюме">{profiles.map(profile =>
             <button type="button" key={profile.id} aria-pressed={profile.id === resume?.id}
               onClick={() => chooseProfile(profile)}>{profile.sourceFilename || profile.name}</button>)}</div>}
           <p className="job-hint">Резюме с hh.ru{' '}
             <a href="https://hh.ru/applicant/resumes" target="_blank" rel="noopener noreferrer">скачать файлом</a>{' '}
             — и перетащить сюда. Файл обрабатывается в браузере.</p>
-          {resume && <p className="job-hint" role="status">Последнее выбранное резюме запоминается в этом браузере.</p>}
+          {resume?.sourceFilename && <p className="job-hint" role="status">Последнее выбранное резюме запоминается в этом браузере.</p>}
           {resumeError && <p className="job-error" role="alert">{resumeError}</p>}
         </section>
+        {improve && resume && !resumeStatus && <ResumeEditor key={resume.id} heading={editorHeading} source={resume.text} edits={edits} onChange={setEdits}
+          onUse={value => {
+            setApprovedText(value);
+            setImprove(false);
+            requestAnimationFrame(() => vacancyInput.current?.focus());
+          }}/>}
+        {improve && <ResumeSources/>}
         {adapting && <div className="job-card job-skeleton" role="status">Собираем…<i/><i/></div>}
         {adaptError && <div className="job-error" role="alert">Не удалось адаптировать резюме.{' '}
           <button type="button" className="job-text-button" onClick={() => {setAdaptError(false); setRetry(value => value + 1);}}>Повторить</button>
