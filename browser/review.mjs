@@ -144,9 +144,9 @@ async function findLetter(p){
   const marked=p.getByRole('textbox',{name:/сопроводительное письмо|письмо работодателю/i})
     .or(p.locator('textarea[data-qa*="letter"],textarea[name*="letter" i],textarea[placeholder*="письмо" i]')).and(boxes);
   if(await marked.count()===1)return marked;
-  if(await boxes.count()!==1)return null;
+  if(await boxes.count()!==1||await p.getByText('Добавить',{exact:true}).filter({visible:true}).count())return null;
   const question=await boxes.evaluate(el=>el.closest('fieldset,[role="group"],[data-qa*="question"]')||
-    /[?]|ответ|вопрос/i.test([el.placeholder,el.name,el.getAttribute('aria-label'),el.labels?.[0]?.innerText].join(' '))?true:false);
+    /[?]|ответ|вопрос|писать тут/i.test([el.placeholder,el.name,el.getAttribute('aria-label'),el.labels?.[0]?.innerText].join(' '))?true:false);
   return question?null:boxes;
 }
 
@@ -161,11 +161,40 @@ async function inspectQuestions(p,letter,valid){
       const group=el.closest('fieldset,[role="radiogroup"],[role="group"],[data-qa*="question"]');
       const heading=group?.querySelector('legend,[role="heading"],h2,h3,h4,[data-qa*="question-title"]');
       const radio=el.type==='radio';
-      const label=(radio?heading?.innerText||group?.getAttribute('aria-label'):
-        el.labels?.[0]?.innerText||el.getAttribute('aria-label')||document.getElementById(el.getAttribute('aria-labelledby'))?.innerText||heading?.innerText||el.placeholder)?.trim();
+      const associated=(el.getAttribute('aria-labelledby')||'').split(/\s+/)
+        .map(id=>document.getElementById(id)?.innerText).filter(Boolean).join(' ');
+      const generic=/^(?:писать тут|ваш ответ|ответ|введите ответ|напишите ответ)[.… ]*$/iu;
+      const specific=value=>value?.trim()&&!generic.test(value.trim());
+      let label=(radio?heading?.innerText||group?.getAttribute('aria-label'):
+        [el.labels?.[0]?.innerText,associated,el.getAttribute('aria-label')].find(specific))?.trim();
+      // hh mobile renders a separate title above a nested blank text area.
+      // Look only inside a single-answer block and never cross another input.
+      if(!label&&!radio){
+        const prompt=/[?]|расскажите|укажите|опишите|перечислите|назовите|приведите|напишите/iu;
+        const controls='textarea,input:not([type=hidden]),select,[contenteditable=true],[role=textbox]';
+        let child=el;
+        for(let depth=0;depth<9&&child.parentElement;depth++){
+          const block=child.parentElement;
+          if(block.matches('body,form,main')||block.querySelectorAll(controls).length!==1)break;
+          const parts=[];
+          for(let node=block.firstChild;node&&node!==child;node=node.nextSibling){
+            if(node.nodeType===Node.TEXT_NODE)parts.push(node.textContent);
+            else if(node instanceof HTMLElement&&node.getClientRects().length&&!node.matches('button,[aria-hidden=true]'))parts.push(node.innerText);
+          }
+          const text=parts.join(' ').replace(/\s+/g,' ').trim();
+          if(text&&prompt.test(text)){
+            if(text.length>500||(text.match(/\?/g)||[]).length>1)return null;
+            label=text;
+            break;
+          }
+          child=block;
+        }
+        if(!label)label=[heading?.innerText,el.placeholder].find(specific)?.trim();
+      }
       if(!label||label.length>500||/сопроводительное письмо|резюме для отклика|поиск/i.test(label))return null;
-      if(!group&&!/[?]|расскажите|укажите|опишите|перечислите/iu.test(label))return null;
+      if(!group&&!/[?]|расскажите|укажите|опишите|перечислите|назовите|приведите|напишите/iu.test(label))return null;
       if(radio){
+        if(!group)return null;
         const choices=[...group.querySelectorAll('input[type=radio]')];
         if(choices[0]!==el||choices.some(c=>c.checked||c.disabled||!c.name||c.name!==el.name))return null;
         return {kind:'radio',label,options:choices.map(c=>c.labels?.[0]?.innerText.trim()||'')};
@@ -182,6 +211,7 @@ async function inspectQuestions(p,letter,valid){
   // Retain the exact controls in this document. Never replay answers on navigation.
   async function fill(answers){
     const filled=[];
+    const verified=[];
     for(const {index,answer} of answers){
       if(!Number.isInteger(index)||!fields[index]||typeof answer!=='string'||!answer.trim()||answer.length>420)continue;
       if(!await valid())throw Error('draft changed');
@@ -201,8 +231,12 @@ async function inspectQuestions(p,letter,valid){
         else if(q.kind==='text')await control.fill(answer,{timeout:2000});
         else continue;
         await control.evaluate(el=>el.blur());
-        if(await control.evaluate((el,a)=>el.tagName==='SELECT'?el.selectedOptions[0]?.label===a:el.value===a,answer))filled.push(index);
+        verified.push({control,answer,index});
       }
+    }
+    if(verified.length)await new Promise(resolve=>setTimeout(resolve,500));
+    for(const {control,answer,index} of verified){
+      if(await control.evaluate((el,a)=>el.isConnected&&(el.tagName==='SELECT'?el.selectedOptions[0]?.label===a:el.value===a),answer))filled.push(index);
     }
     if(!await valid())throw Error('draft changed');
     return {state:'answers',filled};

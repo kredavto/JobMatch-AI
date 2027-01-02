@@ -18,6 +18,7 @@ const handle=app.getRequestHandler();
 const port=Number(process.env.JM_TEST_PORT||3282);
 const origin='http://127.0.0.1:'+port;
 const redraw=process.argv.includes('--redraw');
+const detached=process.argv.includes('--separate');
 const questions=process.argv.includes('--questions');
 const full=process.argv.includes('--full');
 const retail=process.argv.includes('--retail');
@@ -75,6 +76,15 @@ await context.route('**/*',async r=>{
       <label>Ваши зарплатные ожидания?<input id="salary" type="text"></label>
       <label>Расскажите про опыт переговоров<textarea id="manual">Мой ответ</textarea></label>`;
   }
+  if(detached&&u.pathname==='/applicant/vacancy_response'){
+    body=body.replace("document.querySelector('textarea').hidden","document.querySelector('#letter').hidden")
+      .replace('<textarea hidden>', '<textarea id="letter" placeholder="Сопроводительное письмо" hidden>');
+    body=`<h2>Ответьте на вопросы</h2>
+      <div><div>С какими региональными сетями вы работали?</div><div><div><textarea id="network" placeholder="Писать тут"></textarea></div></div></div>
+      <div><span>Ваши зарплатные ожидания?</span><div><textarea id="pay" placeholder="Писать тут"></textarea></div></div>
+      <div><span>Есть ли опыт переговоров?</span><textarea id="manual">Мой ответ</textarea></div>
+      <div>Какие навыки? Какие планы?<textarea id="ambiguous" placeholder="Писать тут"></textarea></div>`+body;
+  }
   if(branch)body=body.replace(`<button>Укажу профессию</button><input role="combobox" aria-label="Поиск"><button role="option">${title}</button>`,
     `<div onclick="if(this.dataset.ready)this.nextElementSibling.hidden=false;this.dataset.ready=1">Укажу профессию →</div><input hidden placeholder="Поиск"><div onclick="document.querySelector('[role=dialog]').hidden=false">${title}</div>`)
     .replace('<textarea name="about">','<input type="text" placeholder="Поиск"><textarea aria-hidden="true" readonly></textarea><textarea name="about">')
@@ -109,7 +119,7 @@ await p.goto(cloud?origin:origin+'/#hh-agent='+key,{waitUntil:'networkidle'});
 await p.getByRole('textbox',{name:'Ссылка на вакансию'}).fill(vacancy.url);
 await p.getByText(title,{exact:true}).waitFor().catch(async e=>{console.error((await p.locator('body').innerText()).slice(0,800));throw e});
 await p.getByText(vacancy.text,{exact:true}).waitFor();
-await p.locator('input[type=file]').setInputFiles({name:'resume.txt',mimeType:'text/plain',buffer:Buffer.from('Привлекла 20 клиентов в инвестиционные продукты.\nПроводила переговоры с собственниками бизнеса.')});
+await p.locator('input[type=file]').setInputFiles({name:'resume.txt',mimeType:'text/plain',buffer:Buffer.from('Привлекла 20 клиентов в инвестиционные продукты.\nПроводила переговоры с собственниками бизнеса.\nОфис стал первым в региональной сети банка по доходам от РКО.')});
 const button=name=>p.getByRole('button',{name,exact:true});
 async function returnFromDesktop(){
   await p.frameLocator('iframe').getByText('Test desktop').waitFor();
@@ -164,6 +174,7 @@ if(branch){
     else hh.once('domcontentloaded',()=>hh.emit('crash'));
   });
 }
+if(detached)await p.getByLabel(/Зарплатные ожидания в рублях/).fill('от 120 000 рублей');
 await button('Заполнить форму на hh.ru').click();
 if(cloud)await returnFromDesktop();
 await p.getByText(/Проверьте резюме и письмо/).waitFor();
@@ -173,7 +184,15 @@ if(branch){
   [hh]=context.pages();
   assert.equal(writes,1);
 }
-assert.equal(await hh.locator('textarea').first().inputValue(),await p.locator('.hh-transfer textarea').last().inputValue());
+if(detached){
+  assert.match(await p.locator('.hh-transfer').innerText(),/Заполнено вопросов — 2 из 2/);
+  assert.equal(await hh.locator('#network').inputValue(),'Мой опыт связан с региональной сетью банка. Офис стал первым в региональной сети банка по доходам от РКО.');
+  assert.equal(await hh.locator('#pay').inputValue(),'от 120 000 рублей');
+  assert.equal(await hh.locator('#manual').inputValue(),'Мой ответ');
+  assert.equal(await hh.locator('#ambiguous').inputValue(),'');
+  assert.ok(await hh.getByText('Откликнуться',{exact:true}).isVisible());
+}
+assert.equal(await hh.locator(detached?'#letter':'textarea').first().inputValue(),await p.locator('.hh-transfer textarea').last().inputValue());
 if(questions){
   assert.match(await p.locator('.hh-transfer').innerText(),/Заполнено вопросов — 2 из 3/);
   assert.equal(await hh.locator('#fact').inputValue(),'Проводила переговоры с собственниками бизнеса.');
@@ -192,7 +211,8 @@ if(existing){
   await button('Заполнить форму на hh.ru').click();
   await p.getByText(/Не удалось подтвердить карточку/).waitFor();
   assert.equal(await hh.locator('textarea').first().inputValue(),'');
-  assert.equal(await hh.locator('textarea').first().isVisible(),redraw);
+  assert.equal(await hh.locator(detached?'#letter':'textarea').first().isVisible(),redraw);
+  if(detached)assert.equal(await hh.locator('#pay').inputValue(),'');
   assert.equal(writes,0);
 }else assert.ok(await hh.getByRole('radio').isChecked());
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
