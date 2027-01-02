@@ -48,3 +48,33 @@ it('uses a labelled achievement inside long banking experience instead of unrela
  expect(result.profile).toContain(outcome);
  expect(result.profile+result.coverLetter).not.toMatch(/Гражданство|1С:ERP/);
 });
+
+describe('rank the quoted fact against the job itself',()=>{
+ const treasury={
+  ...vacancy,title:'Финансовый контроллер (казначей)',
+  skills:['Казначейство','Планирование','Бюджетирование','Формирование бюджета','Кредитные договоры'],
+  text:'Вести платёжный календарь, планировать бюджеты и движение денежных средств.\nТы получишь:\nУютный офис и активный отдых.',
+ };
+ const budget='Финансовое планирование и бюджетирование (формирование бюджетов подразделений).';
+ const office='Вывел офис на окупаемость за 5 месяцев, запустил кредитование.';
+ const longRole='Руководил казначейством и бюджетированием. '+'Встречался с партнёрами. '.repeat(22)+'Достижения: '+office;
+ const lead=(source:string)=>adaptResume(source,treasury).coverLetter.split('\n\n')[2];
+ it('prefers a concrete duty to an unrelated number in a long role description',()=>{
+  expect(lead(longRole+'\n- '+budget)).toContain(budget.slice(0,-1));
+  expect(lead(budget+'\n'+office)).toContain(budget.slice(0,-1));
+ });
+ it('does not borrow relevance from nearby duties, benefits or part of a compound skill',()=>{
+  expect(adaptResume(longRole,treasury).coverLetter).not.toContain('окупаемость');
+  expect(adaptResume(office,treasury).coverLetter).not.toContain('окупаемость');
+ });
+ it('recognizes a verbal noun with an object but never promotes a denied fact',()=>{
+  const calendar='Составление и ведение платёжного календаря.';
+  expect(lead('Не отвечал за бюджетирование.\n'+calendar)).toContain(calendar.slice(0,-1));
+ });
+ it('keeps measured results when the subject matches the role',()=>{
+  const win='Автоматизировал финансовое планирование и бюджетирование, сократил сроки на 20%.';
+  expect(lead(budget+'\n'+win)).toContain(win.slice(0,-1));
+  const sales={...treasury,title:'Управляющий офисом',text:'Задача — кредитование.',skills:['Кредитование']};
+  expect(adaptResume(longRole,sales).coverLetter).toContain(office.slice(0,-1));
+ });
+});

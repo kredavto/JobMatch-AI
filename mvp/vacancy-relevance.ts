@@ -4,34 +4,48 @@ const generalWords = /^(?:директор|менеджер|специалист
 
 function terms(text: string) {
   const words = text.normalize('NFKC').toLowerCase().replaceAll('ё', 'е').match(/[\p{L}\p{N}]+/gu) ?? [];
-  return new Set(words.map(word => {
+  return words.map(word => {
     if (/^(?:вип|vip)$/u.test(word)) return 'vip';
     if (/^привл(?:ек|еч)/u.test(word)) return 'привлечение';
     if (/^продаж|^прода[лт]/u.test(word)) return 'продажи';
     return word;
   }).filter(word => (word.length >= 4 || /^(?:sql|crm|vip|b2b|b2c|seo|smm|api|git|php|aws|dwh|etl)$/u.test(word)) && !/^\d+$/u.test(word) && !generalWords.test(word))
-    .map(word => /^[а-я]+$/u.test(word) && word.length >= 7 ? word.slice(0, 6) : word));
+    .map(word => /^[а-я]+$/u.test(word) && word.length >= 7 ? word.slice(0, 6) : word);
 }
 
 export function requirements(text: string) {
   let include = true;
   return text.split(/\r?\n/u).filter(row => {
-    if (/^\s*(?:мы предлагаем|что (?:мы )?предлагаем|условия|бонусы|о компании|benefits|we offer)(?:\s|:|$)/iu.test(row)) include = false;
+    if (/^\s*(?:мы предлагаем|что (?:мы )?предлагаем|(?:ты |вы )?получ(?:ишь|ите)|условия|бонусы|о компании|benefits|we offer)(?:\s|:|$)/iu.test(row)) include = false;
     if (/^\s*(?:обязанности|задачи|требования|наши ожидания|чем предстоит|что предстоит|responsibilities|requirements)(?:\s|:|$)/iu.test(row)) include = true;
     return include;
   }).join('\n');
 }
 
 export function vacancyRelevance(vacancy: Vacancy) {
-  const primary = terms([vacancy.title, ...vacancy.skills].join(' '));
-  const description = terms(requirements(vacancy.text));
+  const primary = new Set(terms(vacancy.title));
+  const skills = vacancy.skills.map(terms).filter(words => words.length)
+    .map(words => ({words, phrase: ' ' + words.join(' ') + ' '}));
+  const description = new Set(terms(requirements(vacancy.text)));
   return (line: string) => {
+    const words = terms(line);
+    const phrase = ' ' + words.join(' ') + ' ';
+    // A shared stem alone (e.g. кредитование vs кредитные договоры)
+    // cannot stand in for the whole skill. Count each term only once.
+    const matched = new Set<string>();
+    for (const skill of skills) {
+      if (phrase.includes(skill.phrase)) {
+        for (const word of skill.words) matched.add(word);
+      }
+    }
     let strong = 0;
     let contextual = 0;
-    for (const word of terms(line)) {
-      if (primary.has(word)) strong++;
+    for (const word of new Set(words)) {
+      if (primary.has(word) || matched.has(word)) strong++;
       else if (description.has(word)) contextual++;
     }
-    return strong ? strong * 3 + Math.min(contextual, 3) : contextual >= 2 ? Math.min(contextual, 3) : 0;
+    if (!strong && contextual < 2) return 0;
+    // Cap vocabulary overlap so a long list cannot crowd out a focused outcome.
+    return Math.min(strong, 4) * 3 + 2 * Math.min(contextual, 2);
   };
 }

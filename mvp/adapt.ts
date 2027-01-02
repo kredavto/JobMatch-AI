@@ -56,6 +56,8 @@ function passages(raw:string){
 const impact=/окупаемост|вывел|лидирующ|сократ|ускор|увелич|сниз|вырос|внедр|запуст|эконом|обуч|поднял|перевёл|перевел|собрал|автоматиз|оптимиз|заменил|повысил|наставн|ментор|обучил|вырастил|руководил|лидировал|подготов|достиг|привл[её]к|привлек|создал/iu;
 /** A dated employer header is a placeholder, not a claim: "2021 — 2024, Яндекс". */
 const header=/^\s*(?:\d{4}\b|[а-я]{3,8}\.?\s*\d{4}\b)/iu;
+// CV bullets often describe a concrete task with a verbal noun and its object.
+const responsibility=/(?:^|[\s(])(?:ведение|составление|формирование|проведение|организация|разработка|руководство|управление|внедрение|прогнозирование|планирование|анализ|контроль)\s+\p{L}{3,}/iu;
 
 function experienceParagraph(line:string){
  const expressive=/[!?…]$|\.{2,}$/u.test(line);
@@ -65,21 +67,20 @@ function experienceParagraph(line:string){
 /** Rank complete source passages and keep team attribution and qualifiers intact. */
 export function rankResumeFacts(evidence:readonly string[],matchedSkills:readonly string[],vacancy:Vacancy){
  const relevance=vacancyRelevance(vacancy);
- return evidence.flatMap(raw=>{
-   const context=raw.length>500 ? relevance(raw.split(achievement)[0]) : 0;
-   return passages(raw).map(line=>({line,context}));
-  })
-  .filter(({line})=>line.length>=12&&line.length<=500&&!inventory.test(line)&&!header.test(line))
-  .map(({line,context})=>{
+ // Rank the quotation itself, never the surrounding job description.
+ return evidence.flatMap(passages)
+  .filter(line=>line.length>=12&&line.length<=500&&!inventory.test(line)&&!header.test(line))
+  .map(line=>{
    const hits=matchedSkills.filter(skill=>contains(line,skill)).length;
-   const fit=Math.max(hits*3,relevance(line),Math.min(6,context));
+   const fit=Math.max(Math.min(hits,4)*3,relevance(line));
    if(/(?:^|\s)1[сc](?=[:\s.,]|$)/iu.test(line)&&!/(?:^|\s)1[сc](?=[:\s.,]|$)/iu.test([vacancy.title,...vacancy.skills,requirements(vacancy.text)].join(' ')))return {line,fit:0,impact:false,measured:false};
    const action=/^в[её]л[аи]?\s|(?:^|\s)[а-яё]{3,}(?:л[аи]?|ю|ем|ит|ет|ут|ют)(?=\s|[,.])/iu.test(line);
-   if (!action && !impact.test(line) && !figure.test(line)) return {line,fit:0,impact:false,measured:false};
+   if (!action && !responsibility.test(line) && !impact.test(line) && !figure.test(line)) return {line,fit:0,impact:false,measured:false};
    return {line,fit,impact:impact.test(line),measured:figure.test(line)};
   })
   .filter(candidate=>candidate.fit>0)
-  .sort((a,b)=>(b.fit + (b.impact && b.measured ? 6 : 0)) - (a.fit + (a.impact && a.measured ? 6 : 0))
+  // A measured outcome can bridge at most one title or skill term.
+  .sort((a,b)=>(b.fit + (b.impact && b.measured ? 3 : 0)) - (a.fit + (a.impact && a.measured ? 3 : 0))
    ||Number(b.impact)-Number(a.impact));
 }
 
