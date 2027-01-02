@@ -5,6 +5,7 @@ export async function createSession(context){
   const state={};
   const closePopup=popup=>void popup.close().catch(()=>{});
   async function replace(){
+    delete state.removal;
     const old=page;
     context.off('page',closePopup);
     try{page=await context.newPage();}
@@ -26,6 +27,7 @@ export async function createSession(context){
       await replace();
       if(!['list','review','existing'].includes(data.action)){
         await page.goto('https://hh.ru/applicant/resumes/',{waitUntil:'commit'}).catch(()=>{});
+        if(data.action==='replace')return {state:'reload',message:'Вкладка восстановлена. Перед удалением заново выберите резюме.'};
         return {state:'paused',message:'Вкладка восстановлена. Проверьте копию на hh.ru. Запись автоматически не повторялась.'};
       }
     }

@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react';
+import ResumeLimit,{type RemovalOffer} from './hh-resume-limit';
 
 const cloud=process.env.NEXT_PUBLIC_JOBMATCH_CLOUD==='1';
 import {employerAnswers,validSalary,type SalaryBasis} from '../mvp/employer-answers';
@@ -12,6 +13,7 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
   const [rows,setRows]=useState<Row[]>([]);
   const [id,setId]=useState('');
   const [consent,setConsent]=useState(false);
+  const [offer,setOffer]=useState<RemovalOffer>();
   const [busy,setBusy]=useState(false);
   const [report,setReport]=useState<string[]>([]);
   const [message,setMessage]=useState('');
@@ -62,7 +64,7 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
       if(cloud)void watchConfirmations(dialog);
     }
   }
-  async function request(action:string,selection=query){
+  async function request(action:string,selection=query,removal?:RemovalOffer['choices'][number]){
     const token=location.hash.match(/^#hh-agent=([a-f0-9]{64})$/)?.[1];
     if(!cloud&&!token){setMessage('Откройте личную ссылку, которую показывает локальный помощник на компьютере. В обычной вкладке доступен ручной перенос.');return;}
     const selectedTitle=action==='useSelected'?selectedRow?.title:
@@ -73,15 +75,24 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
     setMessage('');
     setReport([]);
     if(action!=='review'){setSalary('');setBasis('unspecified');}
-    if(action==='start'||action==='specialize')setStage('verify');
+    if(action==='start'||action==='specialize'||action==='replace')setStage('verify');
     try{
       const response=await fetch('/local-hh',{method:'POST',redirect:'error',headers:{...(cloud?{}:{Authorization:'Bearer '+token}),'Content-Type':'application/json'},
-        body:JSON.stringify(action==='list'?{action}:{action,id,query:selection,title:selectedTitle,about,vacancy,consent,letter:action==='review'?letter:undefined})});
+        body:JSON.stringify(action==='list'||action==='cancelRemoval'?{action}:{
+          action,id,query:selection,title:selectedTitle,about,vacancy,consent,letter:action==='review'?letter:undefined,
+          ...(removal&&{removeId:removal.id,removalKey:removal.key,confirmRemoval:true})
+        })});
       if(!response.ok)throw Error();
       const data=await response.json();
-      if(data.state==='disconnected'){
+      if(data.state==='limit'&&cloud){
+        setOffer({choices:data.choices,suggested:data.suggested});
+        setStage('limit');
+      }
+      if(data.state==='cancelled'){setOffer(undefined);setConsent(false);setStage('start');}
+      if(data.state==='reload'||data.state==='disconnected'){
+        setOffer(undefined);
         setRows([]);setId('');setConsent(false);setStage('list');setReview(false);setUrl('');setOptions([]);setQuery('');
-        setMessage('Сеанс hh.ru завершён.');
+        setMessage(data.message||'Сеанс hh.ru завершён.');
       }
       if(data.state==='list'){setRows(data.rows);setStage('start');}
       if(data.state==='specialty'){
@@ -90,7 +101,12 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
         if(data.options?.length===0)setMessage('Совпадений нет. Измените запрос.');
       }
       if(data.state==='paused')setMessage(data.message);
-      if(data.state==='saved'){setDraftTitle(selectedTitle);if(action==='existing')setReview(true);setUrl(data.url);setStage('saved');}
+      if(data.state==='saved'){
+        setDraftTitle(selectedTitle);
+        if(action==='existing'||data.replaced)setReview(true);
+        if(data.replaced){setLetter(result.coverLetter);setOffer(undefined);setMessage('Копия сохранена. Проверьте письмо перед заполнением формы. Отклик не отправлен.');}
+        setUrl(data.url);setStage('saved');
+      }
       if(data.state==='review'){
         const confirmation=data.fills===0?'Сохранённое письмо совпадает с черновиком.':data.fills===1?'Письмо вставлено.':data.fills===2?'Письмо восстановлено после обновления формы.':'';
         setMessage(confirmation+' Проверьте резюме и письмо в браузере помощника. Отклик ещё не отправлен.');
@@ -114,6 +130,11 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
         if(cloud)openDesktop();
       }
     }catch{
+      if(action==='start'||action==='replace'||action==='cancelRemoval'){
+        setOffer(undefined);setConsent(false);setId('');setStage('list');
+        setMessage('Не удалось проверить результат. Проверьте список резюме на hh.ru перед новой попыткой.');
+        return;
+      }
       setMessage(action==='review'?'Не удалось подтвердить заполнение формы. Проверьте её в браузере помощника. Отклик не отправлен.':
         'Проверьте вход и открытую страницу hh.ru в браузере помощника. Сохранение не подтверждено.');
     }finally{setBusy(false);}
@@ -157,6 +178,9 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
       <label><input type="checkbox" checked={consent} disabled={matches.length>0||!id||busy} onChange={e=>setConsent(e.target.checked)}/> Проверил текст и разрешаю публикацию копии. Автоматизация ограничена правилами hh.ru и может привести к блокировке.</label>
       <button className="job-copy" disabled={matches.length>0||!id||!consent||!about.trim()||busy} onClick={()=>request('start')}>Создать дубликат на hh.ru</button>
     </>}
+    {cloud&&stage==='limit'&&offer&&selectedRow&&<ResumeLimit
+      offer={offer} source={selectedRow.title} title={result.title} busy={busy}
+      onCancel={()=>request('cancelRemoval')} onConfirm={choice=>request('replace','',choice)}/>}
     {stage==='specialty'&&<>
       <label>Уточните специальность<input value={query} maxLength={80} disabled={busy} placeholder="Например, работа с клиентами" onChange={e=>{setQuery(e.target.value);setOptions([]);}}/></label>
       <button className="job-outline" disabled={busy||query.trim().length<3} onClick={()=>request('search')}>Найти специальность</button>
@@ -164,6 +188,7 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
       {options.map(option=><button key={option} className="job-outline" disabled={busy} onClick={()=>request('specialize',option)}>{option}</button>)}
       <button className="job-outline" disabled={busy} onClick={()=>setStage('verify')}>Завершить в браузере помощника</button>
     </>}
+    {stage==='verify'&&busy&&offer&&<p>Проверяем список резюме и готовим копию. Дождитесь результата.</p>}
     {stage==='verify'&&<button className="job-copy" disabled={busy} onClick={()=>request('verify')}>Проверить копию и сохранить текст</button>}
     {stage==='saved'&&<>
       <a className="job-outline" href={url} target="_blank" rel="noopener noreferrer">Открыть сохранённое резюме</a>

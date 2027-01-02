@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {stat} from 'node:fs/promises';
+import {offerRemoval,consumeRemoval,deleteSelected,sameList} from './resume-limit.mjs';
 const profile='https://hh.ru/applicant/resumes/';
 const clean=s=>s.replace(/\s+/gu,' ').trim();
 const by=(p,role,name)=>p.getByRole(role,{name,exact:typeof name==='string'});
@@ -181,6 +182,7 @@ function watchConfirm(p,state){
   if(state.watchedPage!==p){
     state.watchedPage=p;
     p.on('dialog',dialog=>{
+      if(state.deleting)return;
       const dismiss=()=>void dialog.dismiss().catch(()=>{});
       if(state.watchedPage!==p||Date.now()>=state.watchingUntil||state.prompt||
          dialog.type()!=='confirm'||!/удал/iu.test(dialog.message()))return dismiss();
@@ -215,6 +217,8 @@ export function createAssistant(p,state={}){
     }
     state.watchingUntil=0;
     if(state.prompt)throw Error();
+    if(data.action!=='replace')delete state.removal;
+    if(data.action==='cancelRemoval')return {state:'cancelled'};
     let job=state.job;
     if(data.action==='list'){
       state.listed=[];
@@ -241,20 +245,45 @@ export function createAssistant(p,state={}){
       state.job=job={source:{id},copy:matches[0].id,title,about,vacancy,url,stage:'saved'};
       return {state:'saved',url};
     }
-    if(data.action==='start'){
+    if(data.action==='start'||data.action==='replace'){
       const {id,title,about,vacancy}=data;
+      const replacing=data.action==='replace';
+      const target=replacing&&process.env.JOBMATCH_ORIGIN&&consumeRemoval(state,data);
+      const reset=message=>({state:'reload',message});
+      if(replacing&&!target)return reset('Подтверждение устарело или не совпадает с выбором. Загрузите список заново.');
       if(data.consent!==true||typeof title!=='string'||!title.trim()||title.length>150||/[\r\n]/.test(title)
         ||typeof about!=='string'||!about.trim()||about.length>4000||!/^https:\/\/hh\.ru\/vacancy\/\d{1,15}$/.test(vacancy))throw Error();
-      const rows=await cards(p);
-      if(rows.length>=20)return paused('На hh.ru уже 20 резюме. Достигнут лимит аккаунта. Копия не создана. Освободите место на hh.ru и заново откройте вакансию в JobHelp.');
-      const source=rows.find(row=>row.id===id&&state.listed.some(l=>same(row,l)));
-      if(!source || rows.some(r=>clean(r.title)===clean(title)) || attempts.has(title))
-        return paused('Название уже занято, попытка уже была или список изменился. Проверьте резюме на hh.ru.');
-      await press(p,source.card.getByRole('button',{name:'',exact:true}));
+      let rows=await cards(p);
+      if(!sameList(state.listed,rows)||!rows.some(r=>r.id===id)||rows.some(r=>clean(r.title)===clean(title))||attempts.has(title))
+        return reset('Название уже занято, попытка уже была или список изменился. Проверьте резюме на hh.ru.');
+      if(replacing){
+        if(rows.length!==20||!rows.some(row=>same(row,target)))return reset('Список изменился. Удаление отменено.');
+        const survivors=publicList(rows.filter(row=>row.id!==target.id));
+        state.listed=[];
+        delete state.job;
+        try{
+          await deleteSelected(p,state,target,{load,onHH});
+          rows=await cards(p);
+          if(!sameList(survivors,rows))throw Error('list changed');
+        }catch{
+          return reset('Не удалось подтвердить удаление выбранного резюме и сохранность остальных. Проверьте список на hh.ru. Копия не создана.');
+        }
+        state.listed=survivors;
+        data={...data,action:'start'};
+      }else if(rows.length>=20){
+        if(rows.length===20&&process.env.JOBMATCH_ORIGIN)return offerRemoval(state,rows,data);
+        return reset('Достигнут лимит аккаунта. Освободите место на hh.ru и обновите список.');
+      }
+      const source=rows.find(row=>row.id===id);
       const duplicate=by(p,'button','Дублировать');
-      await duplicate.waitFor();
+      try{
+        await press(p,source.card.getByRole('button',{name:'',exact:true}));
+        await duplicate.waitFor();
+      }catch{
+        return reset((replacing?'Выбранное резюме удалено. ':'')+'Не удалось открыть дублирование оригинала. Проверьте список на hh.ru.');
+      }
       attempts.add(title);
-      state.job=job={source:{id,title:source.title},title,about,vacancy,old:publicList(rows),stage:'creating'};
+      state.job=job={source:{id,title:source.title},title,about,vacancy,old:publicList(rows),stage:'creating',replacing};
       await press(p,duplicate);
       job.step='profession';
     }
@@ -336,7 +365,7 @@ export function createAssistant(p,state={}){
       if(await cancel.isVisible())await press(p,cancel);
       else await load(p,job.url);
       job.stage='saved';
-      return {state:'saved',url:job.url};
+      return {state:'saved',url:job.url,replaced:job.replacing};
     }
     if(data.action==='answers'&&job.stage==='saved'&&job.fill&&job.batch===data.batch&&Array.isArray(data.answers)&&data.answers.length<=20){
       const fill=job.fill;
