@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useId, useState, useSyncExternalStore} from 'react';
-import {JobIcon} from './jobmatch-icons';
+import {JobIcon} from './jobhelp-icons';
 
 type InstallEvent = Event & {
   prompt: () => Promise<void>;
@@ -66,9 +66,9 @@ export default function InstallPrompt({home = false}: {home?: boolean}) {
   }
 
   if (device === 'desktop' || device === 'installed' || dismissed || installed) return null;
-  return <aside className={home ? 'job-install' : 'install-notice'} aria-label="Установка JobMatch">
+  return <aside className={home ? 'job-install' : 'install-notice'} aria-label="Установка JobHelp">
     {!home && <div className="install-summary">
-      <div><strong>JobMatch на главном экране</strong><p>Запускайте приложение одним нажатием на значок.</p></div>
+      <div><strong>JobHelp на главном экране</strong><p>Запускайте приложение одним нажатием на значок.</p></div>
       <button type="button" className="install-close" aria-label="Скрыть подсказку об установке" onClick={() => setDismissed(true)}>×</button>
     </div>}
     <button type="button" className={home ? 'job-outline job-install-button' : 'button secondary install-action'}
@@ -78,6 +78,6 @@ export default function InstallPrompt({home = false}: {home?: boolean}) {
     </button>
     {details && <p id={instructionsId} className={home ? 'job-install-instructions' : 'install-instructions'} role="status">{device === 'ios'
       ? <>В Safari нажмите <strong>Поделиться → На экран Домой → Добавить</strong>. Если Safari предложит «Открывать как веб-приложение», оставьте переключатель включённым.</>
-      : <>Если системное окно не появилось, откройте меню браузера <strong>⋮ → Установить приложение</strong> или <strong>Добавить на главный экран</strong>. Во встроенном браузере сначала выберите «Открыть в Chrome».</>} Затем запускайте JobMatch с главного экрана одним нажатием.</p>}
+      : <>Если системное окно не появилось, откройте меню браузера <strong>⋮ → Установить приложение</strong> или <strong>Добавить на главный экран</strong>. Во встроенном браузере сначала выберите «Открыть в Chrome».</>} Затем запускайте JobHelp с главного экрана одним нажатием.</p>}
   </aside>;
 }

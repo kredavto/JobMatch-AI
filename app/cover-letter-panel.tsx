@@ -20,7 +20,7 @@ export default function CoverLetterPanel({facts,vacancy,sourceDirty=false,disabl
   if((format==='json'&&!includeSource)||blocked||stale||!accepted||!reviewComplete||!text.trim()||!source)return;
   try{if(source.facts!==JSON.stringify(facts)||source.vacancy!==vacancy||composeLetter(facts,vacancy,ids,style).text!==original){setError('Источники изменились. Подготовьте письмо заново.');return;}
    const content=format==='json'?createLetterSnapshotJson({facts,vacancy,selection:ids,style,generated:original,text,reviewedIssueIds:[...reviewed],wholeLetter:accepted}):text;
-   const url=URL.createObjectURL(new Blob([content],{type:format==='json'?'application/json;charset=utf-8':'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=format==='json'?'jobmatch-letter-snapshot.json':'jobmatch-cover-letter.txt';try{a.click();setError('');}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+   const url=URL.createObjectURL(new Blob([content],{type:format==='json'?'application/json;charset=utf-8':'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=format==='json'?'jobhelp-letter-snapshot.json':'jobhelp-cover-letter.txt';try{a.click();setError('');}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
   }catch{setError('Не удалось скачать письмо. Проверьте источники и повторите вручную.');}
  }
  return <section className="card" aria-label="Сопроводительное письмо"><h2>Сопроводительное письмо</h2><p>Локальный шаблон с дословными подтвержденными фактами. Выберите до пяти фактов, связанных с сохраненной вакансией. Письмо не отправляется и не сохраняется автоматически. Черновик исчезает при уходе из редактора, смене стиля или выбранных фактов; скачайте его заранее.</p>

@@ -9,7 +9,7 @@ export type Case={id:string;language:string;original:string;facts:Fact[];vacancy
 export const hash=(s:string|Buffer)=>createHash('sha256').update(s).digest('hex');
 const ENDPOINT='http://127.0.0.1:18766/api/chat';
 export function configure(){Object.assign(process.env,{NODE_ENV:'test',JOBMATCH_AI_ADAPTATION_ENABLED:'true',JOBMATCH_AI_ENABLED:'true',JOBMATCH_AI_SELF_HOSTED:'true',JOBMATCH_AI_ENDPOINT:ENDPOINT,JOBMATCH_AI_MODEL:'jobmatch-qwen2.5-0.5b-q8-diagnostic'});delete process.env.JOBMATCH_AI_TOKEN;}
-export function approved(env:Record<string,string|undefined>){return env.CI==='true'&&env.GITHUB_ACTIONS==='true'&&env.JOBMATCH_AI_CPU_DIAGNOSTIC==='true'&&env.GITHUB_REPOSITORY==='kredavto/JobMatch-AI'&&env.JOBMATCH_REPOSITORY_VISIBILITY==='public';}
+export function approved(env:Record<string,string|undefined>){return env.CI==='true'&&env.GITHUB_ACTIONS==='true'&&env.JOBMATCH_AI_CPU_DIAGNOSTIC==='true'&&env.GITHUB_REPOSITORY==='kredavto/JobHelp-AI'&&env.JOBMATCH_REPOSITORY_VISIBILITY==='public';}
 export type Payload={model:string;stream:false;messages:{role:string;content:string}[];format:unknown;options:{temperature:number;num_predict:number}};
 export type Backend=(payload:Payload,signal:AbortSignal)=>Promise<Response>;
 const envelopeSchema=z.object({choices:z.tuple([z.object({message:z.object({role:z.literal('assistant'),content:z.string().max(60000)}),finish_reason:z.enum(['stop','length'])})]),usage:z.object({prompt_tokens:z.number().int().positive().max(4096),completion_tokens:z.number().int().positive().max(2056)})});

@@ -123,9 +123,9 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
     {result.request&&<p>Запрос из описания вакансии — {result.request.question}. Ответ — {result.request.answer||'Нужна проверка'} {result.request.engine&&'· '+result.request.engine}</p>}
     {cloud&&<>
       <p>Войдите на hh.ru в браузере на вашем сервере. Администратор сервера имеет доступ к сеансу. Для ввода на телефоне используйте клавиатуру в боковом меню окна.</p>
-      <button className="job-outline" disabled={busy} onClick={()=>openDesktop()}>Открыть hh.ru в JobMatch</button>
+      <button className="job-outline" disabled={busy} onClick={()=>openDesktop()}>Открыть hh.ru в JobHelp</button>
       <dialog className="hh-desktop" ref={desktop} aria-label="Облачный браузер hh.ru" onClose={e=>{viewer.current++;prompt?.answer(false);setPrompt(undefined);e.currentTarget.querySelector('iframe')?.removeAttribute('src');}}>
-        <button className="job-outline" onClick={()=>desktop.current?.close()}>← Вернуться в JobMatch</button>
+        <button className="job-outline" onClick={()=>desktop.current?.close()}>← Вернуться в JobHelp</button>
         {prompt&&<section role="alertdialog" aria-label="Подтверждение hh.ru" style={{position:'absolute',inset:0,zIndex:2,background:'#101115',padding:24,overflow:'auto',overflowWrap:'anywhere'}}>
           <h3>{prompt.title}</h3><p>{prompt.url}</p><p>{prompt.message}</p>
           <button className="job-outline" onClick={()=>prompt.answer(false)}>Отмена</button>
@@ -141,7 +141,7 @@ export default function HHAssistant({result,vacancy,originalResume=''}:{original
     {!locked&&<button className="job-outline" onClick={async()=>{
       try{await navigator.clipboard.writeText(about);setMessage('Раздел «О себе» скопирован.');}catch{setMessage('Выделите текст и скопируйте вручную.');}
     }} disabled={!about.trim()}>Скопировать «О себе»</button>}
-    {stage==='list'&&<>{!cloud&&<p>Для автоматического переноса нужен локальный помощник JobMatch с открытым аккаунтом hh.ru. На телефоне используйте его личную HTTPS-ссылку.</p>}
+    {stage==='list'&&<>{!cloud&&<p>Для автоматического переноса нужен локальный помощник JobHelp с открытым аккаунтом hh.ru. На телефоне используйте его личную HTTPS-ссылку.</p>}
       <button className="job-outline" disabled={busy} onClick={()=>request('list')}>Загрузить мои резюме</button></>}
     {stage==='start'&&<>
       <p>Загружено резюме — {rows.length}</p>

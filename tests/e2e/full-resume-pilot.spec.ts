@@ -1,6 +1,6 @@
 import {expect,test,type Page} from '@playwright/test';
 const launch='Создать ИИ-черновик',grant='Сохранить согласие для аккаунта',review='Непроверенный черновик. Ничего не применено.';
-async function login(page:Page,email='a@example.test'){await page.getByLabel('Email JobMatch').fill(email);await page.getByLabel('Пароль JobMatch').fill('synthetic-only-password');await page.getByRole('button',{name:'Войти только для ИИ'}).click();await expect(page.getByRole('button',{name:launch,exact:true})).toBeVisible();}
+async function login(page:Page,email='a@example.test'){await page.getByLabel('Email JobHelp').fill(email);await page.getByLabel('Пароль JobHelp').fill('synthetic-only-password');await page.getByRole('button',{name:'Войти только для ИИ'}).click();await expect(page.getByRole('button',{name:launch,exact:true})).toBeVisible();}
 async function optin(page:Page){await page.getByRole('checkbox').check();await page.getByRole('button',{name:grant}).click();await expect(page.getByRole('button',{name:launch,exact:true})).toBeEnabled();}
 test('account consent survives reload; two explicit calls; revoke; no automatic persistence or vacancy',async({page})=>{
  const diagnostics:string[]=[];page.on('console',m=>diagnostics.push(m.text()));page.on('pageerror',e=>diagnostics.push(e.message));

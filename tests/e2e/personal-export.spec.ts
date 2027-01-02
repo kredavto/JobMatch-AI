@@ -6,7 +6,7 @@ test('valid personal archive downloads with explicit scope and separate history 
  await page.route('**/api/service',r=>r.fulfill({json:r.request().method()==='GET'?workspace:archive}));
  await page.goto('/');await page.getByRole('navigation').getByRole('button',{name:'Настройки',exact:true}).click();
  const downloading=page.waitForEvent('download');await page.getByRole('button',{name:'Экспорт профиля, версий и откликов'}).click();
- const file=await downloading;expect(file.suggestedFilename()).toBe('jobmatch-personal-data.json');
+ const file=await downloading;expect(file.suggestedFilename()).toBe('jobhelp-personal-data.json');
  const content=JSON.parse(await readFile((await file.path())!,'utf8'));expect(content).toEqual(archive);
  await expect(page.getByRole('status')).toContainText('Полную историю фактов скачайте отдельно');
 });

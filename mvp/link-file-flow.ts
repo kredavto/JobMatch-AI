@@ -58,7 +58,7 @@ export function scheduleVacancy(
     }, 40_000);
     try {
       const headers: Record<string,string> = {'Content-Type':'application/json'};
-      if (isHHVacancy(url)) headers['X-JobMatch-Import']='hh';
+      if (isHHVacancy(url)) headers['x-jobmatch-import']='hh';
       for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
         const response = await fetch('/api/mvp/vacancy', {
           method: 'POST', headers, body: JSON.stringify({url}), signal, cache: 'no-store',

@@ -246,7 +246,7 @@ export function createAssistant(p,state={}){
       if(data.consent!==true||typeof title!=='string'||!title.trim()||title.length>150||/[\r\n]/.test(title)
         ||typeof about!=='string'||!about.trim()||about.length>4000||!/^https:\/\/hh\.ru\/vacancy\/\d{1,15}$/.test(vacancy))throw Error();
       const rows=await cards(p);
-      if(rows.length>=20)return paused('На hh.ru уже 20 резюме. Достигнут лимит аккаунта. Копия не создана. Освободите место на hh.ru и заново откройте вакансию в JobMatch.');
+      if(rows.length>=20)return paused('На hh.ru уже 20 резюме. Достигнут лимит аккаунта. Копия не создана. Освободите место на hh.ru и заново откройте вакансию в JobHelp.');
       const source=rows.find(row=>row.id===id&&state.listed.some(l=>same(row,l)));
       if(!source || rows.some(r=>clean(r.title)===clean(title)) || attempts.has(title))
         return paused('Название уже занято, попытка уже была или список изменился. Проверьте резюме на hh.ru.');

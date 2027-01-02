@@ -166,7 +166,7 @@ export async function extractPngResume(file:File,externalSignal?:AbortSignal):Pr
  try{
   throwIfImportCancelled(signal);
   const {width,height}=parseResumePngHeader(new Uint8Array(await withImportBounds(file.slice(0,33).arrayBuffer(),signal)));
-  if(typeof createImageBitmap!=='function')throw new ResumeImageImportError('Этот браузер не поддерживает обработку PNG. Откройте JobMatch в актуальном браузере или загрузите текстовый файл.');
+  if(typeof createImageBitmap!=='function')throw new ResumeImageImportError('Этот браузер не поддерживает обработку PNG. Откройте JobHelp в актуальном браузере или загрузите текстовый файл.');
   try{bitmap=await withImportBounds(createImageBitmap(file),signal,image=>image.close());}
   catch{throwIfImportCancelled(signal);throw new ResumeImageImportError('Не удалось открыть PNG. Проверьте, что файл не повреждён.');}
   if(bitmap.width!==width||bitmap.height!==height)throw new ResumeImageImportError('Размер декодированного PNG не совпал с заголовком.');

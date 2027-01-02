@@ -216,7 +216,7 @@ for(const [extension,mimeType] of [
  });
 }
 
-test('hh source and result handoffs leave JobMatch open and do not submit data to hh',async({page,context})=>{
+test('hh source and result handoffs leave JobHelp open and do not submit data to hh',async({page,context})=>{
  await page.setViewportSize({width:390,height:844});
  const hhVacancy={...vacancy,url:'https://hh.ru/vacancy/139363612'};
  const sent:unknown[]=[],hhRequests:{method:string;url:string;body:string|null;referer:string|undefined}[]=[],forbidden:string[]=[];

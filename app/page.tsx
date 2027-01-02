@@ -1,10 +1,10 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
-import {JobMatchFooter, JobMatchHeader} from './jobmatch-shell';
+import {JobHelpFooter, JobHelpHeader} from './jobhelp-shell';
 import InstallPrompt from './install-prompt';
-import {JobIcon} from './jobmatch-icons';
-import {ResultPanel} from './jobmatch-result';
+import {JobIcon} from './jobhelp-icons';
+import {ResultPanel} from './jobhelp-result';
 import {httpsVacancyUrl, pastedVacancy, pastedVacancyLink, scheduleAdaptation, scheduleVacancy} from '../mvp/link-file-flow';
 import {parseResumeFile, RESUME_FILE_ACCEPT} from '../mvp/browser-resume-import';
 import {PROFILE_STORAGE_KEY, ProfileSchema, readProfiles, saveProfile, writeProfiles, type LocalProfile} from '../mvp/local-profiles';
@@ -206,7 +206,7 @@ export default function Home() {
   const adapting = !!(resume && vacancy && !resumeStatus && !adaptError && !result);
 
   return <div className="job-shell">
-    <JobMatchHeader compact={!!result}/>
+    <JobHelpHeader compact={!!result}/>
     <main id="main-content" className={result ? 'job-main job-main-result' : 'job-main'}>
       {result && vacancy ? <ResultPanel result={result} originalResume={resume?.text} vacancy={vacancy.data} onReset={anotherVacancy}/> : <>
         <section className="job-intro">
@@ -308,6 +308,6 @@ export default function Home() {
         </div>}
       </>}
     </main>
-    <JobMatchFooter/>
+    <JobHelpFooter/>
   </div>;
 }

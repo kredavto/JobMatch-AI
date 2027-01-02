@@ -9,11 +9,11 @@ const lines=['Тестовое резюме','Инженер по данным',
 let png:Buffer,scan:Buffer,searchable:Buffer;
 test.beforeAll(async()=>{
  const fontBytes=readFileSync('mvp/fonts/DejaVuSans.ttf');
- GlobalFonts.register(fontBytes,'JobMatchFixtureFont');
+ GlobalFonts.register(fontBytes,'JobHelpFixtureFont');
  const canvas=createCanvas(1200,800);
  const context=canvas.getContext('2d');
  context.fillStyle='white';context.fillRect(0,0,1200,800);context.fillStyle='black';
- context.font='46px JobMatchFixtureFont';
+ context.font='46px JobHelpFixtureFont';
  for(let i=0;i<lines.length;i++)context.fillText(lines[i],80,100+i*85);
  png=canvas.toBuffer('image/png');
  const imageDoc=await PDFDocument.create(),image=await imageDoc.embedPng(png);

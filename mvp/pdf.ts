@@ -18,6 +18,6 @@ export async function resumePdf(text:string){
   if(!paragraph){draw('');continue;}
   let line='';for(const char of paragraph){if(font.widthOfTextAtSize(line+char,size)>width-margin*2&&line){const space=line.lastIndexOf(' ');if(space>line.length*.5){draw(line.slice(0,space));line=line.slice(space+1)+char;}else{draw(line);line=char;}}else line+=char;}draw(line);
  }
- doc.setTitle('');doc.setAuthor('');doc.setCreator('JobMatch');doc.setProducer('JobMatch');
+ doc.setTitle('');doc.setAuthor('');doc.setCreator('JobHelp');doc.setProducer('JobHelp');
  return doc.save();
 }

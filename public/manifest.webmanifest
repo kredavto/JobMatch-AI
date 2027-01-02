@@ -1,6 +1,6 @@
 {
-  "name": "JobMatch — резюме под вакансию",
-  "short_name": "JobMatch",
+  "name": "JobHelp — резюме под вакансию",
+  "short_name": "JobHelp",
   "lang": "ru",
   "start_url": "/",
   "display": "standalone",

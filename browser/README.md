@@ -1,4 +1,4 @@
-# Локальный помощник JobMatch для hh.ru
+# Локальный помощник JobHelp для hh.ru
 
 Экспериментальный режим. Перед использованием проверьте [условия hh.ru](https://hh.ru/account/agreement), в частности пункты 4.1.3 и 8.8. Автоматизированное чтение ограничено, есть риск блокировки. Используйте на реальном сайте только при наличии разрешения площадки. Автоматическая отправка отклика отсутствует.
 
@@ -14,7 +14,7 @@ npm run hh-agent
 
 Войдите на hh.ru в отдельном окне Chromium. Откройте личную ссылку из терминала в браузере. Она даёт управление помощником в пределах текущего запуска. Не передавайте её другим людям. Чтобы прекратить доступ, завершите процесс и закройте отдельное окно. Сессия обычного Chrome не импортируется.
 
-1. Вставьте ссылку на вакансию. Для ссылки hh.ru помощник передаёт публичному сервису JobMatch только адрес вакансии без параметров через отдельный временный браузер. Резюме и данные входа не передаются. При недоступности сервиса оставьте ссылку в поле и нажмите «Вставить текст». Начните описание с точного названия должности. Загрузите файл резюме.
+1. Вставьте ссылку на вакансию. Для ссылки hh.ru помощник передаёт публичному сервису JobHelp только адрес вакансии без параметров через отдельный временный браузер. Резюме и данные входа не передаются. При недоступности сервиса оставьте ссылку в поле и нажмите «Вставить текст». Начните описание с точного названия должности. Загрузите файл резюме.
 2. Проверьте раздел «О себе». Это редактируемая выборка из резюме. Нажмите «Загрузить мои резюме», выберите оригинал и подтвердите публикацию дубликата. При сохранении копии hh.ru может сразу опубликовать её с видимостью оригинала.
 3. Если нужно, найдите специальность и нажмите на подходящий вариант. Если мастер hh.ru отличается, завершите его в окне помощника, откройте новую карточку и нажмите «Проверить копию и сохранить текст». При сбое сначала проверьте список вручную. Не запускайте повторное дублирование.
 4. После сверки текста «Отправить отклик» открывает предварительную форму. Исправьте письмо и выберите «Заполнить форму на hh.ru». Проверьте вакансию, резюме и письмо в окне помощника. Если форма отличается, перенесите письмо вручную. Финальную отправку выполняете вы.
@@ -31,7 +31,7 @@ npm run hh-agent
 
 The original hh-workflow.ts is a transport-independent workflow contract, not an operational hh.ru connector. It is not imported by the application, has no real hh selectors, and does not connect to any user account. The Playwright fixture uses `page.setContent` with invented IDs and no network.
 
-The intended session boundary is a browser already signed in by its owner. JobMatch must not collect passwords, copy cookie stores, persist authentication state, or bypass CAPTCHA/security pages. A future local extension or browser host would require the user's explicit installation/access approval and a separately reviewed implementation; no such component is installed or granted access here.
+The intended session boundary is a browser already signed in by its owner. JobHelp must not collect passwords, copy cookie stores, persist authentication state, or bypass CAPTCHA/security pages. A future local extension or browser host would require the user's explicit installation/access approval and a separately reviewed implementation; no such component is installed or granted access here.
 
 Before any real integration, account/site rules and supported actions must be resolved. hh.ru's [agreement](https://hh.ru/account/agreement) restricts credential sharing, software imitating an applicant, and automatic collection. A user's acceptance of that risk is not approval from hh.ru. No concealment, anti-detection, CAPTCHA-solving, or alternate access routes are implemented.
 
@@ -55,8 +55,8 @@ Seven fixture browser checks cover the happy path/deduplication, CAPTCHA, shared
 
 ## Ограничение мобильной PWA
 
-Вход на hh.ru в соседней вкладке не даёт JobMatch доступа к её DOM, cookies или списку резюме: действует same-origin policy. Установка ярлыка не меняет эту границу. Публичный callback после обычного входа или session bridge без API в проверенной документации HH не найден. Нельзя считать закрытие вкладки или кнопку «Я вошёл» подтверждением входа.
+Вход на hh.ru в соседней вкладке не даёт JobHelp доступа к её DOM, cookies или списку резюме: действует same-origin policy. Установка ярлыка не меняет эту границу. Публичный callback после обычного входа или session bridge без API в проверенной документации HH не найден. Нельзя считать закрытие вкладки или кнопку «Я вошёл» подтверждением входа.
 
-Реальный вариант без API — отдельное локальное расширение настольного браузера с разрешением `activeTab` и явным нажатием пользователя на странице «Мои резюме». Оно может передать точному origin JobMatch только видимые названия, ID и ссылки, без cookies/паролей, скрытых запросов и действий в аккаунте. Такой компонент пока не создан и актуальный DOM страницы не проверен. Обычный мобильный Chrome его не устанавливает; Safari iOS требует отдельного компонента. Это отдельный продуктовый выбор, а не завершённая интеграция PWA. Мобильная альтернатива без него — импорт скачанного пользователем файла.
+Реальный вариант без API — отдельное локальное расширение настольного браузера с разрешением `activeTab` и явным нажатием пользователя на странице «Мои резюме». Оно может передать точному origin JobHelp только видимые названия, ID и ссылки, без cookies/паролей, скрытых запросов и действий в аккаунте. Такой компонент пока не создан и актуальный DOM страницы не проверен. Обычный мобильный Chrome его не устанавливает; Safari iOS требует отдельного компонента. Это отдельный продуктовый выбор, а не завершённая интеграция PWA. Мобильная альтернатива без него — импорт скачанного пользователем файла.
 
 Источники: [same-origin policy](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy), [HH Developers](https://dev.hh.ru/), [activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab), [Safari extensions](https://developer.apple.com/documentation/SafariServices/safari-web-extensions).

@@ -4,7 +4,7 @@ Base: exact main `f000327bc472d4df2cb8a9052ea6c98b6e96f9be` (2026-11-01). No mig
 
 ## Official constraints checked 2026-11-01
 
-[HH API terms](https://hh.ru/article/15116) require app registration (1.1), applicant onboarding acceptance with the HH offer link (1.4), prohibit changing received materials and require keeping them current/removing archived vacancies (3.11), and restrict third-party transfer and eligible recipients (4.6). [OpenAPI](https://api.hh.ru/openapi/redoc) documents `GET /vacancies/{vacancy_id}` and an application-token response; inaccessible/missing vacancies, CAPTCHA and rate limits require safe failure, not scraping. These observations are not legal advice or confirmation that JobMatch's planned processing is permitted. Obtain operator/HH review of transformation, storage, lifecycle, recipients and inference before activation.
+[HH API terms](https://hh.ru/article/15116) require app registration (1.1), applicant onboarding acceptance with the HH offer link (1.4), prohibit changing received materials and require keeping them current/removing archived vacancies (3.11), and restrict third-party transfer and eligible recipients (4.6). [OpenAPI](https://api.hh.ru/openapi/redoc) documents `GET /vacancies/{vacancy_id}` and an application-token response; inaccessible/missing vacancies, CAPTCHA and rate limits require safe failure, not scraping. These observations are not legal advice or confirmation that JobHelp's planned processing is permitted. Obtain operator/HH review of transformation, storage, lifecycle, recipients and inference before activation.
 
 ## Safe implemented slice
 

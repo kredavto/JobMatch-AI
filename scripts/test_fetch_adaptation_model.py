@@ -11,7 +11,7 @@ from unittest.mock import patch
 import fetch_adaptation_model as model
 
 APPROVED = dict(CI='true', GITHUB_ACTIONS='true', JOBMATCH_AI_CPU_DIAGNOSTIC='true',
-                GITHUB_REPOSITORY='kredavto/JobMatch-AI', JOBMATCH_REPOSITORY_VISIBILITY='public')
+                GITHUB_REPOSITORY='kredavto/JobHelp-AI', JOBMATCH_REPOSITORY_VISIBILITY='public')
 
 
 class ModelDownload(unittest.TestCase):
@@ -53,7 +53,7 @@ class ModelDownload(unittest.TestCase):
 
     def test_existing_directory_is_preserved_before_network(self):
         approved = dict(CI='true', GITHUB_ACTIONS='true', JOBMATCH_AI_CPU_DIAGNOSTIC='true',
-                        GITHUB_REPOSITORY='kredavto/JobMatch-AI', JOBMATCH_REPOSITORY_VISIBILITY='public')
+                        GITHUB_REPOSITORY='kredavto/JobHelp-AI', JOBMATCH_REPOSITORY_VISIBILITY='public')
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, approved, clear=True), patch.object(model.urllib.request, 'build_opener') as opener:
             file = Path(directory) / 'keep'
             file.write_text('existing')

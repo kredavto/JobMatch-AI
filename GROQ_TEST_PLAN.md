@@ -6,7 +6,7 @@
 
 **API strict schema проверена через развёрнутый Preview-адаптер.** 08.11.2026 в 19:56 UTC выполнен ровно один живой POST штатного `/api/mvp/adapt` с полностью синтетическим fixture. Перед ним GET `/api/mvp/capabilities` вернул HTTP 200 и Groq `configured_unverified`. POST вернул HTTP 200 и `mode=ai`, выбрав `[0,1,2,3]`. Добавленный блок и письмо содержат только исходные релевантные факты, без отрицания Kubernetes, изучаемого Docker, нерелевантной строки и инструкции добавить AWS. Исходное резюме сохранено целиком по контракту. Повторов не было.
 
-Проверены [commit d10540994c890771eeaf00d7387922875b35b2db](https://github.com/kredavto/JobMatch-AI/commit/d10540994c890771eeaf00d7387922875b35b2db) и [Preview](https://jobmatch-5m3580dr6-digagency.vercel.app), deployment `dpl_5abYxgvLzcbXmSnmPgjDfFuDbzhE`, состояние READY. Ключ и три флага настроены отдельно только для Preview-ветки `feat/simple-mvp-20261108`. Ключ не передавался тестовому клиенту и не выводился в отчёт. Production не включён.
+Проверены [commit d10540994c890771eeaf00d7387922875b35b2db](https://github.com/kredavto/JobHelp-AI/commit/d10540994c890771eeaf00d7387922875b35b2db) и [Preview](https://jobmatch-5m3580dr6-digagency.vercel.app), deployment `dpl_5abYxgvLzcbXmSnmPgjDfFuDbzhE`, состояние READY. Ключ и три флага настроены отдельно только для Preview-ветки `feat/simple-mvp-20261108`. Ключ не передавался тестовому клиенту и не выводился в отчёт. Production не включён.
 
 Playground JSON mode, standalone smoke script и запрос через приложение — разные проверки. Standalone live script отдельно не запускался; загрузка PDF/DOCX, импорт страницы вакансии и браузерный UI не входили в этот единственный живой запрос. Качество на реальных персональных данных не проверено.
 

@@ -36,9 +36,9 @@ export default function HhAutomationConsent({onEnable, disabled = false}: HhAuto
     <h2 id={`${id}-title`}>Перед включением автоматизации hh.ru</h2>
     <div id={`${id}-risk`} className="hh-consent-warning">
       <strong>Автоматизация может привести к ограничению доступа или блокировке вашего аккаунта hh.ru.</strong>
-      <p>HeadHunter самостоятельно определяет допустимые способы использования сервиса. JobMatch не гарантирует, что ваш аккаунт не будет заблокирован.</p>
+      <p>HeadHunter самостоятельно определяет допустимые способы использования сервиса. JobHelp не гарантирует, что ваш аккаунт не будет заблокирован.</p>
     </div>
-    <p id={`${id}-limits`}>Ваше согласие подтверждает, что вы понимаете и принимаете этот риск. Оно не освобождает JobMatch от применимых обязательств и ответственности, не заменяет разрешение hh.ru и не разрешает обход технических ограничений.</p>
+    <p id={`${id}-limits`}>Ваше согласие подтверждает, что вы понимаете и принимаете этот риск. Оно не освобождает JobHelp от применимых обязательств и ответственности, не заменяет разрешение hh.ru и не разрешает обход технических ограничений.</p>
     <p><a href="https://hh.ru/account/agreement" target="_blank" rel="noopener noreferrer">Пользовательское соглашение hh.ru (откроется в новой вкладке)</a></p>
     <label className="hh-consent-choice" htmlFor={`${id}-accept`}>
       <input id={`${id}-accept`} type="checkbox" checked={accepted} disabled={pending || disabled} onChange={event => {setAccepted(event.target.checked); setError(false);}} aria-describedby={`${id}-risk ${id}-limits`}/>
