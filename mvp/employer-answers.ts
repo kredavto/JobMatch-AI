@@ -37,13 +37,11 @@ export function validSalary(value:string){return amount.test(value.trim().replac
 
 function experienceFacts(source:string){
   const facts=new Set<string>();
-  for(const line of eligibleEvidence(source)){
-    for(const sentence of line.split(/(?<=[.!?])\s+(?=[А-ЯЁA-Z])/u)){
-      const fact=sentence.replace(/^.*?достижения:\s*/iu,'').trim();
-      // Business revenue is not the applicant's personal salary.
-      if(fact.length<4||fact.length>420||blocked.test(fact.replace(/по доходам от /giu,'по поступлениям от '))||/[?@]|\d{7,}/u.test(fact))continue;
-      facts.add(fact);
-    }
+  for(const sentence of eligibleEvidence(source,'sentence')){
+    const fact=sentence.replace(/^достижения:\s*/iu,'').trim();
+    // Business revenue is not the applicant's personal salary.
+    if(fact.length<4||fact.length>420||blocked.test(fact.replace(/по доходам от /giu,'по поступлениям от '))||/[?@]|\d{7,}/u.test(fact))continue;
+    facts.add(fact);
   }
   return [...facts];
 }
@@ -77,7 +75,9 @@ export async function employerAnswers(source:string,questions:Question[],
     // Keep internal branch experience distinct from commercial partnerships.
     if(namesNetworks&&/региональной сети банка/iu.test(evidence)){
       if(kind!=='text'||!/офис|отделени|филиал/iu.test(evidence))continue;
-      answer='Мой опыт связан с региональной сетью банка. '+evidence[0].toUpperCase()+evidence.slice(1);
+      const size=evidence.match(/среди всех (\d{1,5}) офисов региональной сети банка/iu)?.[1];
+      answer=size?'Мой опыт связан с региональной сетью банка, в составе которой было '+size+' офисов.':
+        'Мой опыт связан с региональной сетью банка. '+evidence[0].toUpperCase()+evidence.slice(1);
       if(answer.length>420)continue;
     }
     if(kind==='radio'||kind==='select'){
