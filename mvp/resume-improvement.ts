@@ -46,7 +46,14 @@ function formatSections(text: string, changes: string[]) {
 export function improveResume(source: string) {
   const changes: string[] = [];
   const original = source.replace(/\r\n?/g, '\n').trim();
+  // Word's legacy Symbol and Courier list markers survive some TXT exports.
+  // Only treat a latin "o" as a sub-bullet in a Word list, never in names,
+  // addresses or arbitrary mixed-script text.
+  const wordList = /^\s*\uf0b7/mu.test(original);
   const cleaned = original.split('\n').map(row => row.trimEnd()
+    .replace(/^[\t ]*[\uf0b7▪●◦•]$/u, '')
+    .replace(/^\uf0b7(?=(?:Навыки|Знание языков|Обо мне|Образование|Высшее|Ключевые навыки)$)/u, '')
+    .replace(/^o(?=Банк$|[А-ЯЁ][а-яё]+\s+[—–-]\s+(?:Родной|[ABC][12](?:\s|$)))/u, wordList ? '• ' : 'o')
     .replace(/^([\t ]*)[\uf0b7▪●◦][ \t]*/u, '$1• ')
     .replace(/\uf0b7[ \t]*/gu, '\n• ')).join('\n').replace(/\n{3,}/g, '\n\n');
   if (cleaned !== original) changes.push('Выровняли маркеры и интервалы между абзацами.');

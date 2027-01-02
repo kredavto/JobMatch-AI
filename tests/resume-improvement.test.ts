@@ -87,3 +87,13 @@ it('не делит условное достижение на самостоя�
   const text = 'Достижения: не могу утверждать, что внедрил CRM, увеличил продажи на 20% или снизил издержки.';
   expect(improveResume(text).text).toBe(text);
 });
+
+it('очищает пустые маркеры Word и сохраняет уровни языков и латинские названия', () => {
+  const text = 'Аналитик\r\n\uf0b7\r\noБанк\r\n\uf0b7Знание языков\r\noРусский — Родной\r\noАнглийский — B2 — Средне-продвинутый\r\n\uf0b7Навыки\r\noAuth, oКомпания, o@example.org';
+  const improved = improveResume(text).text;
+  expect(improved).not.toMatch(/^\s*•\s*$/mu);
+  expect(improved).toContain('• Банк\nЗнание языков\n• Русский — Родной\n• Английский — B2 — Средне-продвинутый');
+  expect(improved).toContain('Навыки\noAuth, oКомпания, o@example.org');
+  expect(improveResume('oБанк\nНазвание организации').text).toBe('oБанк\nНазвание организации');
+  expect(improveResume(improved).text).toBe(improved);
+});
