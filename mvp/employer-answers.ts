@@ -31,7 +31,7 @@ async function pick(label:string,facts:string[],model:BrowserModel|undefined,sig
 
 // Accept only an explicit, per-draft amount for an unqualified salary question.
 // Do not guess net/gross, currency conversions or a salary from prior employment.
-const salaryPrompt=/^(?:(?:какие|каковы|укажите|назовите) )?(?:ваши )?(?:зарплатные ожидания|ожидания по (?:зарплате|заработной плате|доходу)|желаемая зарплата)[?.! :*]*$/iu;
+const salaryPrompt=/^(?:(?:какие|каковы|(?:укажите|назовите)(?:,? пожалуйста,?)?) )?(?:ваши )?(?:зарплатные ожидания|ожидания по (?:зарплате|заработной плате|доходу)|желаемая зарплата)[?.! :*]*$/iu;
 const amount=/^(?:от )?(?:[1-9]\d{0,2}(?: \d{3}){1,2}|[1-9]\d{2,8})(?: (?:рублей|руб\.?|₽))?$/iu;
 export function validSalary(value:string){return amount.test(value.trim().replace(/\s+/gu,' '));}
 

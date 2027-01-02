@@ -72,3 +72,10 @@ it('recognizes duration follow-ups across domains and does not invent an unrelat
  expect(await employerAnswers('Работал в логистике 8 лет.',[q])).toEqual([]);
  expect(await employerAnswers('Обучал сотрудников прямым продажам. Команда выполняла прямые продажи.',survey)).toEqual([]);
 });
+
+it('accepts a polite salary prompt only with a known unrestricted amount',async()=>{
+ const q='Укажите, пожалуйста, ваши зарплатные ожидания';
+ const salary='от 200 000 рублей';
+ expect(await employerAnswers('',[text(q)])).toEqual([]);
+ expect(await employerAnswers('',[text(q+' до вычета налогов'),text(q+' на руки'),text(q+' и ваш адрес'),text(q)],undefined,salary)).toEqual([{index:3,answer:salary,evidence:salary}]);
+});
