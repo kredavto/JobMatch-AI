@@ -12,6 +12,9 @@ http.createServer((req,res)=>{
   if(!allowed(req,url))return res.writeHead(401,{'WWW-Authenticate':'Basic realm="Private JobHelp"','Cache-Control':'no-store'}).end();
   delete req.headers.authorization;
   const path=req.url.split('?')[0];
-  if(!['GET','HEAD'].includes(req.method)||(path!=='/'&&!path.startsWith('/_next/static/')))return res.writeHead(404).end();
+  const asset=['GET','HEAD'].includes(req.method)&&(path==='/'||path.startsWith('/_next/static/'));
+  // Keep the stateless letter generator on the same release as the UI.
+  const adapt=req.method==='POST'&&path==='/api/mvp/adapt';
+  if(!asset&&!adapt)return res.writeHead(404).end();
   return handle(req,res);
 }).listen(3210,'0.0.0.0');
