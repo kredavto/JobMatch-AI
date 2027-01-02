@@ -19,7 +19,8 @@ const port=Number(process.env.JM_TEST_PORT||3282);
 const origin='http://127.0.0.1:'+port;
 const redraw=process.argv.includes('--redraw');
 const survey=process.argv.includes('--survey');
-const detached=survey||process.argv.includes('--separate');
+const finance=process.argv.includes('--finance');
+const detached=finance||survey||process.argv.includes('--separate');
 const questions=process.argv.includes('--questions');
 const full=process.argv.includes('--full');
 const retail=process.argv.includes('--retail');
@@ -80,7 +81,21 @@ await context.route('**/*',async r=>{
   if(detached&&u.pathname==='/applicant/vacancy_response'){
     body=body.replace("document.querySelector('textarea').hidden","document.querySelector('#letter').hidden")
       .replace('<textarea hidden>', '<textarea id="letter" placeholder="Сопроводительное письмо" hidden>');
-    if(survey){
+    if(finance){
+      const labels=[
+        'Есть ли у вас практический опыт работы в финансовом менеджменте или казначействе от 1 года?',
+        'Приходилось ли вам самостоятельно формировать и вести платёжный календарь?',
+        'Есть ли у вас опыт бюджетирования, формирования БДДС и проведения план-фактного анализа?',
+        'Приходилось ли вам самостоятельно работать с системами Банк-Клиент, формировать платёжные поручения и реестры?',
+        'Есть ли у вас практический опыт прогнозирования денежных потоков, выявления и предотвращения кассовых разрывов?',
+        'Есть ли у вас опыт бюджетирования?'
+      ];
+      body=labels.map((label,i)=>`<div data-qa="task-body"><div><strong>${label}</strong></div><div>
+        ${(i%2?['Нет','Да']:['Да','Нет']).map(value=>`<label data-qa="cell"><div>
+          <span data-qa="radio-container"><input style="opacity:0;pointer-events:none" type="radio" name="q${i}" value="${value}" ${i===5&&value==='Нет'?'checked':''}></span>
+          <span>${value}</span></div></label>`).join('')}</div><div></div></div>`).join('')+
+        `<div data-qa="task-body"><div>Укажите ваши зарплатные ожидания в месяц (в рублях, на руки)</div><div><textarea id="pay" placeholder="Писать тут"></textarea></div></div>`+body;
+    }else if(survey){
       const prompts=[
         'Укажите причину увольнения с двух последних мест работы',
         'Есть ли у вас опыт личных продаж? Если да, какой?',
@@ -132,7 +147,7 @@ await p.goto(cloud?origin:origin+'/#hh-agent='+key,{waitUntil:'networkidle'});
 await p.getByRole('textbox',{name:'Ссылка на вакансию'}).fill(vacancy.url);
 await p.getByText(title,{exact:true}).waitFor().catch(async e=>{console.error((await p.locator('body').innerText()).slice(0,800));throw e});
 await p.getByText(vacancy.text,{exact:true}).waitFor();
-await p.locator('input[type=file]').setInputFiles({name:'resume.txt',mimeType:'text/plain',buffer:Buffer.from('Привлекла 20 клиентов в инвестиционные продукты.\nПроводила переговоры с собственниками бизнеса.\nОфис стал первым в региональной сети банка по доходам от РКО.'+(survey?'\nПрямые продажи оборудования.\nСопровождала клиентов по ВЭД.\nИспользовала Excel.':''))});
+await p.locator('input[type=file]').setInputFiles({name:'resume.txt',mimeType:'text/plain',buffer:Buffer.from('Привлекла 20 клиентов в инвестиционные продукты.\nПроводила переговоры с собственниками бизнеса.\nОфис стал первым в региональной сети банка по доходам от РКО.'+(finance?'\nЯнварь 2020 — Май 2022 2 года 5 месяцев\nФинансовый директор\nСоставление и ведение платежного календаря.\nБюджетирование и формирование БДДС.\nАнализ план-фактных отклонений.':'')+(survey?'\nПрямые продажи оборудования.\nСопровождала клиентов по ВЭД.\nИспользовала Excel.':''))});
 const button=name=>p.getByRole('button',{name,exact:true});
 async function returnFromDesktop(){
   await p.frameLocator('iframe').getByText('Test desktop').waitFor();
@@ -188,6 +203,7 @@ if(branch){
   });
 }
 if(detached&&!survey)await p.getByLabel(/Зарплатные ожидания в рублях/).fill('от 120 000 рублей');
+if(finance)await p.getByLabel('Сумма в месяц').selectOption('net');
 await button('Заполнить форму на hh.ru').click();
 if(cloud)await returnFromDesktop();
 await p.getByText(/Проверьте резюме и письмо/).waitFor();
@@ -197,7 +213,16 @@ if(branch){
   [hh]=context.pages();
   assert.equal(writes,1);
 }
-if(survey){
+if(finance){
+  assert.match(await p.locator('.hh-transfer').innerText(),/Заполнено вопросов — 4 из 6/);
+  for(const [i,value] of ['Да','Да','Да',null,null,'Нет'].entries()){
+    const checked=hh.locator('input[name=q'+i+']:checked');
+    assert.equal(await checked.count(),value?1:0);
+    if(value)assert.equal(await checked.inputValue(),value);
+  }
+  assert.equal(await hh.locator('#pay').inputValue(),'от 120 000 рублей');
+  assert.ok(await hh.getByText('Откликнуться',{exact:true}).isVisible());
+}else if(survey){
   assert.match(await p.locator('.hh-transfer').innerText(),/Заполнено вопросов — 3 из 7/);
   assert.match(await p.locator('.hh-transfer').innerText(),/Уточните стаж/);
   assert.match(await hh.locator('#q1').inputValue(),/прямые продажи оборудования/iu);

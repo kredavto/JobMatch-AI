@@ -158,7 +158,8 @@ async function inspectQuestions(p,letter,valid){
     if(fields.length>=20)break;
     const read=()=>control.evaluate((el,box)=>{
       if(el===box||el.disabled||el.readOnly)return null;
-      const group=el.closest('fieldset,[role="radiogroup"],[role="group"],[data-qa*="question"]');
+      const task=el.closest('[data-qa="task-body"]');
+      const group=task||el.closest('fieldset,[role="radiogroup"],[role="group"],[data-qa*="question"]');
       const heading=group?.querySelector('legend,[role="heading"],h2,h3,h4,[data-qa*="question-title"]');
       const radio=el.type==='radio';
       const associated=(el.getAttribute('aria-labelledby')||'').split(/\s+/)
@@ -167,6 +168,17 @@ async function inspectQuestions(p,letter,valid){
       const specific=value=>value?.trim()&&!generic.test(value.trim());
       let label=(radio?heading?.innerText||group?.getAttribute('aria-label'):
         [el.labels?.[0]?.innerText,associated,el.getAttribute('aria-label')].find(specific))?.trim();
+      // hh.ru wraps each mobile answer in a separate cell. The question is
+      // a sibling of the option list, not a legend or a label of the input.
+      if(radio&&task){
+        const parts=[];
+        for(const child of task.children){
+          if(child.contains(el))break;
+          if(child.getClientRects().length&&!child.matches('[aria-hidden=true]'))parts.push(child.innerText);
+        }
+        label=parts.join(' ').replace(/\s+/gu,' ').trim()||label;
+        if(task.querySelector('textarea,select,input:not([type=radio],[type=hidden])'))return null;
+      }
       // hh mobile renders a separate title above a nested blank text area.
       // Look only inside a single-answer block and never cross another input.
       if(!label&&!radio){
@@ -198,7 +210,8 @@ async function inspectQuestions(p,letter,valid){
       if(radio){
         if(!group)return null;
         const choices=[...group.querySelectorAll('input[type=radio]')];
-        if(choices[0]!==el||choices.some(c=>c.checked||c.disabled||!c.name||c.name!==el.name))return null;
+        if(choices[0]!==el||choices.some(c=>c.checked||c.disabled||!c.name||c.name!==el.name||!c.getClientRects().length))return null;
+        if([...document.getElementsByName(el.name)].some(c=>c.type==='radio'&&c.form===el.form&&!group.contains(c)))return null;
         return {kind:'radio',label,options:choices.map(c=>c.labels?.[0]?.innerText.trim()||'')};
       }
       if(el.value.trim())return null;
@@ -222,12 +235,18 @@ async function inspectQuestions(p,letter,valid){
       if(!await control.isVisible()||!await control.isEnabled())continue;
       if(q.kind==='radio'){
         if(answer!=='Да'||q.options.join('|')!=='Да|Нет'&&q.options.join('|')!=='Нет|Да')continue;
-        const group=await control.evaluateHandle(el=>el.closest('fieldset,[role="radiogroup"],[role="group"],[data-qa*="question"]'));
+        const group=await control.evaluateHandle(el=>el.closest('[data-qa="task-body"]')||el.closest('fieldset,[role="radiogroup"],[role="group"],[data-qa*="question"]'));
         const choices=await group.$$('input[type=radio]');
         const choice=choices[q.options.indexOf(answer)];
         if(!choice||await group.$('input:checked')||!await choice.evaluate(el=>el.labels?.[0]?.innerText.trim()==='Да'))continue;
-        await choice.check({timeout:2000});
-        if(await choice.isChecked())filled.push(index);
+        // A styled radio can be transparent and covered by the indicator.
+        // Use only its own associated label, never a nearby button.
+        const cell=await choice.evaluateHandle(el=>el.closest('label'));
+        if(cell.asElement()){
+          if(!await cell.evaluate((l,c)=>l.control===c&&l.innerText.trim()==='Да'&&!l.querySelector('button,a,[role=button]'),choice))continue;
+          await cell.asElement().click({timeout:2000});
+        }else await choice.check({timeout:2000});
+        verified.push({control:choice,index,radio:true});
       }else if(!await control.inputValue()){
         if(q.kind==='select'&&answer==='Да'&&q.options.includes(answer))await control.selectOption({label:answer},{timeout:2000});
         else if(q.kind==='text')await control.fill(answer,{timeout:2000});
@@ -237,8 +256,9 @@ async function inspectQuestions(p,letter,valid){
       }
     }
     if(verified.length)await new Promise(resolve=>setTimeout(resolve,500));
-    for(const {control,answer,index} of verified){
-      if(await control.evaluate((el,a)=>el.isConnected&&(el.tagName==='SELECT'?el.selectedOptions[0]?.label===a:el.value===a),answer))filled.push(index);
+    for(const {control,answer,index,radio} of verified){
+      if(radio?await control.evaluate(el=>el.isConnected&&el.checked&&el.labels?.[0]?.innerText.trim()==='Да'):
+        await control.evaluate((el,a)=>el.isConnected&&(el.tagName==='SELECT'?el.selectedOptions[0]?.label===a:el.value===a),answer))filled.push(index);
     }
     if(!await valid())throw Error('draft changed');
     return {state:'answers',filled};
