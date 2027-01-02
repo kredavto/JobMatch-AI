@@ -94,7 +94,7 @@ await context.route('**/*',async r=>{
         `<div><div><span>${label}</span></div><div><textarea id="q${i}" placeholder="Писать тут"></textarea></div></div>`).join('')+body;
     }else body=`<h2>Ответьте на вопросы</h2>
       <div><div>С какими региональными сетями вы работали?</div><div><div><textarea id="network" placeholder="Писать тут"></textarea></div></div></div>
-      <div><span>Ваши зарплатные ожидания?</span><div><textarea id="pay" placeholder="Писать тут"></textarea></div></div>
+      <div><span>Укажите, пожалуйста, ваши зарплатные ожидания</span><div><textarea id="pay" placeholder="Писать тут"></textarea></div></div>
       <div><span>Есть ли опыт переговоров?</span><textarea id="manual">Мой ответ</textarea></div>
       <div>Какие навыки? Какие планы?<textarea id="ambiguous" placeholder="Писать тут"></textarea></div>`+body;
   }
